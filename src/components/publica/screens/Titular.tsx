@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, Pencil } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -87,6 +87,19 @@ const ID_CONTROL: Record<keyof EstadoFormulario, string> = {
   contacto_emergencia_telefono: "titular-emergencia-telefono-numero",
 };
 
+/** Nombre legible de cada campo, para los resúmenes de error. */
+const ETIQUETA_CAMPO: Record<keyof EstadoFormulario | "documento_imagen", string> = {
+  nombre: "Nombre y apellido",
+  tipo_doc: "Tipo de documento",
+  documento: "Número de documento",
+  fecha_nacimiento: "Fecha de nacimiento",
+  telefono: "Teléfono",
+  correo: "Correo electrónico",
+  contacto_emergencia_nombre: "Nombre del contacto de emergencia",
+  contacto_emergencia_telefono: "Teléfono del contacto de emergencia",
+  documento_imagen: "Foto del documento",
+};
+
 type Errores = Partial<Record<keyof EstadoFormulario | "documento_imagen", string>>;
 
 /** Un valor enmascarado nunca se reenvía (UX-20). */
@@ -134,6 +147,67 @@ export function Titular({
   const [errores, setErrores] = useState<Errores>({});
   const [tocados, setTocados] = useState<Partial<Record<keyof EstadoFormulario, boolean>>>({});
   const [anuncio, setAnuncio] = useState("");
+
+  /**
+   * Desplaza la vista (con animación suave) a los campos con error y enfoca el
+   * primero. Usa el id real del control (`ID_CONTROL`) porque no todos siguen
+   * el patrón `titular-<campo>` (fecha, teléfono y emergencia usan otro id).
+   *
+   * Se llama sólo al enviar el formulario o cuando cambian los errores que
+   * devuelve el servidor, nunca mientras la persona escribe, para no robarle
+   * el foco.
+   */
+  const desplazarAErrores = useCallback((campos: string[]) => {
+    campos.forEach((campo, index) => {
+      window.setTimeout(() => {
+        const idControl =
+          campo === "documento_imagen"
+            ? "titular-foto-documento"
+            : (ID_CONTROL[campo as keyof EstadoFormulario] ?? `titular-${campo}`);
+        const control = document.getElementById(idControl);
+        if (!control) return;
+
+        // El input de archivo está oculto (`sr-only`): desplazamos su bloque.
+        const esArchivo = control instanceof HTMLInputElement && control.type === "file";
+        const contenedor = esArchivo ? (control.closest("div") ?? control) : control;
+        contenedor.scrollIntoView({ block: "center", behavior: "smooth" });
+
+        if (index === 0) {
+          const enfocable = esArchivo ? contenedor.querySelector<HTMLElement>("button") : control;
+          // `preventScroll` evita que el foco corte la animación en curso.
+          enfocable?.focus({ preventScroll: true });
+        }
+      }, index * 120);
+    });
+  }, []);
+
+  // Errores que devuelve el servidor (422 con `detalles`): se muestran junto a
+  // su campo y se desplaza la vista al primero. Sólo reacciona cuando cambian,
+  // así que no interrumpe mientras la persona escribe en otro campo.
+  const claveErroresServidorRef = useRef("");
+  useEffect(() => {
+    const entradas = Object.entries(erroresServidor ?? {}).filter(([, mensaje]) =>
+      Boolean(mensaje),
+    );
+    if (entradas.length === 0) {
+      claveErroresServidorRef.current = "";
+      return;
+    }
+    const clave = entradas.map(([campo, mensaje]) => `${campo}:${mensaje}`).join("|");
+    if (claveErroresServidorRef.current === clave) return;
+    claveErroresServidorRef.current = clave;
+
+    const resumen = entradas
+      .map(
+        ([campo, mensaje]) =>
+          `${ETIQUETA_CAMPO[campo as keyof typeof ETIQUETA_CAMPO] ?? campo}: ${mensaje}`,
+      )
+      .join(", ");
+    setAnuncio(
+      `Hay ${entradas.length} ${entradas.length === 1 ? "campo" : "campos"} por corregir: ${resumen}`,
+    );
+    desplazarAErrores(entradas.map(([campo]) => campo));
+  }, [erroresServidor, desplazarAErrores]);
 
   // ── Autocompletado por documento (reservas anteriores) ────────────────
   // Al escribir un documento válido, con un poco de espera, se busca entre
@@ -336,26 +410,23 @@ export function Titular({
     );
 
     if (camposConError.length > 0) {
+      // Resumen con el nombre legible de cada campo y su mensaje.
+      const mensajesDetallados = camposConError
+        .map((campo) => {
+          const mensaje = nuevosErrores[campo];
+          return mensaje ? `${ETIQUETA_CAMPO[campo]}: ${mensaje}` : "";
+        })
+        .filter(Boolean);
+
       setAnuncio(
-        `Hay ${camposConError.length} ${camposConError.length === 1 ? "campo" : "campos"} por corregir`,
+        `Hay ${camposConError.length} ${
+          camposConError.length === 1 ? "campo" : "campos"
+        } por corregir: ${mensajesDetallados.join(", ")}`,
       );
-      // El foco y el scroll van al primer campo con error (UX-15).
-      const primero = camposConError[0];
-      if (primero) {
-        window.requestAnimationFrame(() => {
-          const idControl =
-            primero === "documento_imagen"
-              ? "titular-foto-documento"
-              : ID_CONTROL[primero as keyof EstadoFormulario];
-          const control = document.getElementById(idControl);
-          const alterno =
-            document.getElementById(`${idControl}-cambiar`) ??
-            document.getElementById(`titular-${String(primero)}-cambiar`);
-          const elemento = control ?? alterno;
-          elemento?.scrollIntoView({ block: "center", behavior: "smooth" });
-          elemento?.focus();
-        });
-      }
+
+      // Desplazamiento animado sólo al enviar (no mientras se escribe).
+      desplazarAErrores(camposConError);
+
       return;
     }
 
@@ -374,13 +445,19 @@ export function Titular({
   const error = (campo: keyof EstadoFormulario): string | undefined =>
     errores[campo] ?? erroresServidor?.[campo];
 
+  // Hay errores de validación del servidor que ya se muestran junto a su campo:
+  // en ese caso no repetimos el mensaje en el aviso general de arriba.
+  const hayErroresDeCampo = Object.values(erroresServidor ?? {}).some((mensaje) =>
+    Boolean(mensaje),
+  );
+
   return (
     <div className="flex flex-col gap-5">
       <p aria-live="assertive" className="sr-only">
         {anuncio}
       </p>
 
-      {errorServidor ? (
+      {errorServidor && !hayErroresDeCampo ? (
         <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
           {errorServidor}
         </p>
@@ -411,7 +488,12 @@ export function Titular({
       </Campo>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Campo id="titular-tipo-doc" etiqueta="Tipo de documento" requerido>
+        <Campo
+          id="titular-tipo-doc"
+          etiqueta="Tipo de documento"
+          error={error("tipo_doc")}
+          requerido
+        >
           {(aria) => (
             <Select
               value={formulario.tipo_doc}
@@ -424,6 +506,7 @@ export function Titular({
               <SelectTrigger
                 id={aria.id}
                 aria-required={aria["aria-required"]}
+                aria-invalid={aria["aria-invalid"]}
                 aria-describedby={aria["aria-describedby"]}
                 className="h-11"
               >
@@ -504,7 +587,7 @@ export function Titular({
           cargando={fotoCargando}
           nombreArchivo={fotoPendiente?.nombre ?? (fotoSubida ? "Foto del documento" : undefined)}
           previewUrl={fotoPreview ?? undefined}
-          error={errores.documento_imagen}
+          error={errores.documento_imagen ?? erroresServidor?.["documento_imagen"]}
           onSeleccionar={(archivo) => void elegirFoto(archivo)}
         />
         {fotoSubida ? (
@@ -652,13 +735,26 @@ function validarCampo(
       return undefined;
     }
     case "documento": {
-      if (!valor.trim()) return "Escribe el número de tu documento";
+      const doc = valor.trim();
+      if (!doc) return "Escribe el número de tu documento";
+      // Las mismas reglas que valida el servidor, para avisar de inmediato y no
+      // esperar a que el paso sea rechazado con un 422.
       if (formulario.tipo_doc === "V" || formulario.tipo_doc === "E") {
-        if (!/^\d{5,10}$/.test(valor.trim())) {
-          return "Escribe sólo los números de tu cédula";
+        if (!/^\d+$/.test(doc)) {
+          return "La cédula debe tener solo números, por ejemplo 12345678";
         }
-      } else if (!/^[A-Za-z0-9-]{4,20}$/.test(valor.trim())) {
-        return "Revisa el número de tu documento";
+        if (doc.length < 6 || doc.length > 9) {
+          return "La cédula debe tener entre 6 y 9 dígitos, por ejemplo 12345678";
+        }
+      } else if (formulario.tipo_doc === "P") {
+        if (!/^[A-Za-z0-9]+$/.test(doc)) {
+          return "El pasaporte debe tener solo letras y números, por ejemplo A1234567";
+        }
+        if (doc.length < 6 || doc.length > 12) {
+          return "El pasaporte debe tener entre 6 y 12 caracteres, por ejemplo A1234567";
+        }
+      } else if (doc.length < 3 || doc.length > 32) {
+        return "El documento debe tener entre 3 y 32 caracteres, por ejemplo DOC-1234";
       }
       return undefined;
     }
