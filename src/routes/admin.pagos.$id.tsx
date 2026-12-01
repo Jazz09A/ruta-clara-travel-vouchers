@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { ArrowLeft, Ban } from "lucide-react";
+import { ArrowLeft, Ban, Download } from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -16,7 +16,7 @@ import { DialogoConfirmacion } from "@/components/core/DialogoConfirmacion";
 import { Banner } from "@/components/core/Banner";
 import { ErrorState } from "@/components/core/ErrorState";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { api, apiAbsUrl } from "@/lib/api";
 import { ETIQUETA_METODO_PAGO, formatDate, formatUsd, maskDocumento } from "@/lib/format";
 import type { Pago, Reserva } from "@/lib/domain/types";
 import { mensajeDeError, nuevoIdempotencyKey } from "@/components/admin/ui/utilidades";
@@ -334,6 +334,25 @@ function DetallePago() {
                     <Ban className="h-4 w-4" aria-hidden="true" />
                     <span>Anular</span>
                   </Button>
+
+                  {datosPago.recibo_disponible ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={accionEnCurso === "recibo"}
+                      onClick={() => {
+                        void ejecutar("recibo", async () => {
+                          const { url } = await api.admin.reciboPago(datosPago.id);
+                          window.open(apiAbsUrl(url), "_blank", "noopener,noreferrer");
+                          return "Comprobante listo para descargar.";
+                        });
+                      }}
+                    >
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                      <span>Comprobante</span>
+                    </Button>
+                  ) : null}
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">
