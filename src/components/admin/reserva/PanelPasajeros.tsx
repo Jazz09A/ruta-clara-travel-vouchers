@@ -81,15 +81,17 @@ export function PanelPasajeros({
       return "Caracas — punto por confirmar";
     }
     const definicion = campos.find((c) => c.id === campo);
-    if (definicion && definicion.tipo === "select" && typeof valor === "string") {
+    // Selección única (incluye respuestas heredadas guardadas como array).
+    const unico = Array.isArray(valor) ? valor[0] : valor;
+    if (definicion && definicion.tipo === "select" && typeof unico === "string") {
       // Punto de salida por clave del catálogo global: el nombre actual del
       // punto manda sobre el snapshot del formulario (p. ej. el punto único
       // de una ciudad, como el kiosco de Guatire).
       if (campo === "punto_abordaje" && puntos) {
-        const punto = puntos.find((p) => p.clave === valor);
+        const punto = puntos.find((p) => p.clave === unico);
         if (punto) return punto.nombre;
       }
-      return definicion.opciones?.find((opcion) => opcion.valor === valor)?.label ?? valor;
+      return definicion.opciones?.find((opcion) => opcion.valor === unico)?.label ?? unico;
     }
     // Multiselect (p. ej. sabor del desayuno): traduce cada valor elegido.
     if (definicion && definicion.tipo === "multiselect" && Array.isArray(valor)) {

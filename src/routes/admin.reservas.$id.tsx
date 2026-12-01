@@ -327,6 +327,10 @@ function DetalleReserva() {
   );
   const justificacionRequerida = pagosVigentes.length > 0;
   const saldoActual = Number.parseFloat(reserva.saldo_usd || "0");
+  const totalReserva = Number.parseFloat(reserva.total_usd || "0");
+  // Con el total cubierto no se aceptan más abonos: se ocultan los botones
+  // (el backend también lo rechaza con 422 RESERVA_LIQUIDADA).
+  const reservaLiquidada = totalReserva > 0 && saldoActual <= 0.005;
   const pagoCompleto = justificacionRequerida && montoAprobado > 0 && saldoActual <= 0.005;
   const avisoJustificacion = pagoCompleto
     ? "Esta reserva tiene el pago completo: cambiar el total exige una justificación."
@@ -384,12 +388,20 @@ function DetalleReserva() {
   const panelPagos = (
     <PanelPagosReserva
       pagos={reserva.pagos}
-      puedeRegistrarPago={puedeRegistrarEfectivo && abierta}
-      puedeRegistrarEfectivo={puedeRegistrarEfectivo && abierta}
+      puedeRegistrarPago={puedeRegistrarEfectivo && abierta && !reservaLiquidada}
+      puedeRegistrarEfectivo={puedeRegistrarEfectivo && abierta && !reservaLiquidada}
       puedeValidar={puedeValidar}
       puedeReembolsar={puedeReembolsar}
       onRegistrarPago={() => setDialogo("datos-pago")}
       onRegistrarEfectivo={() => setDialogo("efectivo")}
+      onDescargarRecibo={(pago) => {
+        void ejecutar("recibo", async () => {
+          const { url } = await api.admin.reciboPago(pago.id);
+          window.open(apiAbsUrl(url), "_blank", "noopener,noreferrer");
+          return "Comprobante listo para descargar.";
+        });
+      }}
+      descargandoRecibo={accionEnCurso === "recibo"}
       onReembolsar={(pago) => {
         setPagoAReembolsar(pago);
         setDialogo("reembolso");

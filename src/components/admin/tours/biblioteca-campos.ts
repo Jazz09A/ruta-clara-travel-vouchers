@@ -154,13 +154,12 @@ export const BIBLIOTECA_CAMPOS: CampoBiblioteca[] = [
   {
     clave: "sabor_desayuno",
     nombre: "Sabor del desayuno",
-    descripcion:
-      "Multiselect: cazón, molida, pollo, queso (pueden pedir 2 empanadas de sabores distintos)",
+    descripcion: "Selección única: cazón, molida, pollo o queso (una empanada por pasajero).",
     crear: () => ({
       id: generarIdCampo("sabor_desayuno"),
       label: "¿Qué sabor de empanada deseas?",
-      ayuda: "Selecciona uno o dos sabores de empanada para cada pasajero.",
-      tipo: "multiselect",
+      ayuda: "Selecciona el sabor de empanada para cada pasajero.",
+      tipo: "select",
       alcance: "por_pasajero",
       obligatorio: false,
       opciones: [

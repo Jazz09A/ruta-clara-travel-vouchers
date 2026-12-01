@@ -131,7 +131,15 @@ export function CampoDinamico({
       }
 
       case "select": {
-        const seleccionado = typeof valor === "string" ? valor : "";
+        // Respuestas heredadas: el multiselect del desayuno quedó como array;
+        // al pasar a selección única se muestra el primer valor guardado.
+        const seleccionado = Array.isArray(valor)
+          ? typeof valor[0] === "string"
+            ? valor[0]
+            : ""
+          : typeof valor === "string"
+            ? valor
+            : "";
         // El punto de salida se agrupa por ciudad (Guatire, Guarenas,
         // Caracas) con sombreado neutro; el resto de los `select` conserva
         // su radio normal.

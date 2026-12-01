@@ -408,6 +408,17 @@ describe("motor de formularios — validación por tipo", () => {
     expect(fuera.mensaje).toBe("Elige solo opciones de la lista");
   });
 
+  it("select: acepta la respuesta heredada del multiselect (primer valor)", () => {
+    // El sabor del desayuno era multiselect y quedó guardado como array.
+    expect(validarCampo(almuerzo, ["pescado"], {}).ok).toBe(true);
+    // Un array con valores inválidos sigue fallando por el primero.
+    const fuera = validarCampo(almuerzo, ["sushi"], {});
+    expect(fuera.ok).toBe(false);
+    // Un array vacío equivale a sin responder.
+    const vacio = validarCampo({ ...almuerzo, obligatorio: false }, [], {});
+    expect(vacio.ok).toBe(true);
+  });
+
   it("checkbox: sólo admite booleanos", () => {
     expect(validarCampo(tieneAlergias, true, {}).ok).toBe(true);
     expect(validarCampo(tieneAlergias, false, {}).ok).toBe(true);

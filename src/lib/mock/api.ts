@@ -635,6 +635,109 @@ function totalPagado(r: Reserva): string {
   return (cents / 100).toFixed(2);
 }
 
+/** Saldo pendiente en USD según los pagos aprobados (demo). */
+function saldoPendienteUsd(r: Reserva): number {
+  const total = Number.parseFloat(r.total_usd || "0");
+  return Math.max(0, total - Number.parseFloat(totalPagado(r)));
+}
+
+/**
+ * Tope de los abonos que registra la agencia: ni más que el saldo pendiente
+ * ni un abono cuando la reserva ya está liquidada (Spec P-08, lado admin).
+ */
+function validarTopeAbonoDemo(r: Reserva, montoUsd: number): void {
+  const total = Number.parseFloat(r.total_usd || "0");
+  if (total <= 0) return;
+  const saldo = saldoPendienteUsd(r);
+  if (saldo <= 0.005) {
+    throw err(
+      422,
+      "RESERVA_LIQUIDADA",
+      "La reserva ya está liquidada: no se pueden registrar más pagos.",
+    );
+  }
+  if (montoUsd > saldo + 0.005) {
+    throw err(
+      422,
+      "MONTO_EXCEDE_SALDO",
+      `El monto supera el saldo pendiente (USD ${saldo.toFixed(2)}).`,
+      {
+        detalles: [{ campo: "monto", mensaje: `Máximo USD ${saldo.toFixed(2)}.` }],
+      },
+    );
+  }
+}
+
+/**
+ * URL de descarga del comprobante en la demo: un HTML imprimible como blob
+ * (no hay Chromium para generar el PDF). En el backend real es un PDF firmado.
+ */
+function urlReciboDemo(html: string): string {
+  const tipo = "text/html;charset=utf-8";
+  try {
+    if (
+      typeof Blob !== "undefined" &&
+      typeof URL !== "undefined" &&
+      typeof URL.createObjectURL === "function"
+    ) {
+      return URL.createObjectURL(new Blob([html], { type: tipo }));
+    }
+  } catch {
+    // Entorno sin Blob (pruebas): cae al data URL.
+  }
+  return `data:${tipo},${encodeURIComponent(html)}`;
+}
+
+/** Comprobante imprimible de la demo, con los datos del abono. */
+function htmlReciboDemo(pago: Pago, reserva: Reserva | undefined): string {
+  const escapar = (valor: unknown) =>
+    String(valor ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  const saldo = reserva ? saldoPendienteUsd(reserva) : 0;
+  const total = reserva ? Number.parseFloat(reserva.total_usd || "0") : 0;
+  const pagado = total - saldo;
+  const abonos = db().pagos.filter(
+    (p) => p.reserva_id === pago.reserva_id && p.estado !== "anulado",
+  );
+  const numero = abonos.findIndex((p) => p.id === pago.id) + 1;
+  const titular = reserva?.pasajeros.find((p) => p.es_titular)?.nombre ?? "";
+  return `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Comprobante ${escapar(reserva?.codigo ?? "")}</title>
+<style>
+  body{font-family:Helvetica,Arial,sans-serif;color:#1f2937;margin:32px;font-size:13px}
+  h1{font-size:20px;color:#1e3a8a;margin:0 0 4px}
+  .muted{color:#6b7280;font-size:12px}
+  .caja{border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;padding:16px;margin:20px 0}
+  .monto{font-size:26px;font-weight:800;color:#1e3a8a}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  td{padding:6px 0;border-bottom:1px solid #f3f4f6}
+  td:last-child{text-align:right;font-weight:600}
+  .pie{margin-top:28px;color:#9ca3af;font-size:11px;text-align:center}
+</style></head><body>
+  <h1>Comprobante de pago</h1>
+  <div class="muted">REC-${escapar(reserva?.codigo ?? reserva?.ref_corta ?? "")}-${String(numero).padStart(2, "0")}</div>
+  <div class="caja">
+    <div class="muted">Monto recibido</div>
+    <div class="monto">${escapar(pago.moneda)} ${escapar(pago.monto)}</div>
+  </div>
+  <table>
+    <tr><td>Reserva</td><td>${escapar(reserva?.codigo ?? reserva?.ref_corta ?? "")}</td></tr>
+    <tr><td>Titular</td><td>${escapar(titular)}</td></tr>
+    <tr><td>Método</td><td>${escapar(pago.metodo)}</td></tr>
+    <tr><td>Referencia</td><td>${escapar(pago.referencia || "—")}</td></tr>
+    <tr><td>Fecha del pago</td><td>${escapar(pago.fecha_pago)}</td></tr>
+    <tr><td>Abono</td><td>N.º ${numero}</td></tr>
+    <tr><td>Total</td><td>USD ${escapar(total.toFixed(2))}</td></tr>
+    <tr><td>Pagado</td><td>USD ${escapar(pagado.toFixed(2))}</td></tr>
+    <tr><td>Saldo pendiente</td><td>USD ${escapar(saldo.toFixed(2))}</td></tr>
+  </table>
+  <p class="pie">Comprobante de demostración generado por la agencia.<br>Conserve este comprobante como constancia del pago.</p>
+</body></html>`;
+}
+
 /**
  * Convierte el hold de la reserva en venta: los cupos retenidos pasan a
  * vendidos (como hace el backend al confirmar). Llamar sólo en la transición
@@ -1501,6 +1604,7 @@ const publica: ApiSurface["publica"] = {
         referencia: body.referencia,
         estado: "reportado",
         alertas: [],
+        recibo_disponible: true,
         creado_en: ahoraIso(),
         ...(body.comprobante_nombre
           ? {
@@ -2508,6 +2612,11 @@ const admin: ApiSurface["admin"] = {
   async registrarPagoEfectivo(id, body) {
     const datos = db();
     const r = buscarReserva(id);
+    const montoNum = Number.parseFloat(String(body.monto).replace(",", "."));
+    if (!Number.isFinite(montoNum) || montoNum <= 0) {
+      throw err(422, "VALIDACION", "Monto inválido");
+    }
+    validarTopeAbonoDemo(r, montoNum);
     const pago: Pago = {
       id: `pgo_${(datos.pagos.length + 1).toString(36)}`,
       reserva_id: r.id,
@@ -2519,6 +2628,7 @@ const admin: ApiSurface["admin"] = {
       referencia: body.referencia ?? "EFECTIVO",
       estado: "aprobado",
       alertas: [],
+      recibo_disponible: true,
       registrado_por: "Operador",
       validado_por: "Operador",
       validado_en: ahoraIso(),
@@ -2550,7 +2660,7 @@ const admin: ApiSurface["admin"] = {
     }
     const usuario = datos.usuarios[0] as Usuario;
     auditoria(usuario, "pago", pago.id, "pago.efectivo", "—", pago.monto, body.nota);
-    return { ok: true };
+    return { ok: true, pago_id: pago.id };
   },
 
   async registrarPagoReserva(id, body) {
@@ -2575,6 +2685,7 @@ const admin: ApiSurface["admin"] = {
     const moneda = body.moneda === "VES" ? "VES" : "USD";
     const montoEnUsd =
       moneda === "VES" && tasaVigente ? montoNum / Number.parseFloat(tasaVigente) : montoNum;
+    validarTopeAbonoDemo(r, montoEnUsd);
 
     const pago: Pago = {
       id: `pgo_${(datos.pagos.length + 1).toString(36)}`,
@@ -2587,6 +2698,7 @@ const admin: ApiSurface["admin"] = {
       referencia: body.referencia ?? "",
       estado: "aprobado",
       alertas: [],
+      recibo_disponible: true,
       registrado_por: "Agencia",
       validado_por: "Agencia",
       validado_en: ahoraIso(),
@@ -3522,6 +3634,20 @@ const admin: ApiSurface["admin"] = {
       body.motivo.slice(0, 60),
     );
     return r.voucher;
+  },
+
+  async reciboPago(id) {
+    const datos = db();
+    const pago = datos.pagos.find((p) => p.id === id);
+    if (!pago) throw err(404, "NO_ENCONTRADO", "No encontramos ese pago.");
+    if (pago.estado === "anulado") {
+      throw err(422, "VALIDACION", "El pago está anulado: no tiene comprobante.");
+    }
+    const reserva = datos.reservas.find((r) => r.id === pago.reserva_id);
+    return {
+      url: urlReciboDemo(htmlReciboDemo(pago, reserva)),
+      expira_en: new Date(Date.now() + 5 * 60_000).toISOString(),
+    };
   },
 
   async voucherDescarga(voucherId) {

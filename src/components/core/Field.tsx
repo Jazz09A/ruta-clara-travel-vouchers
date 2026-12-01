@@ -34,6 +34,7 @@ export interface FieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
  * - El error aparece junto al campo, con `aria-invalid` y `aria-describedby`.
  * - La convencion de obligatoriedad es una sola por formulario: se marca
  *   «(opcional)» en los campos que no son obligatorios (UX-12).
+ * - El borde se vuelve rojo y muestra un triángulo de alerta cuando hay error.
  */
 export function Field({
   label,
@@ -74,7 +75,11 @@ export function Field({
         aria-required={esObligatorio || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={descritos || undefined}
-        className={cn("h-11", error && "border-red-500 focus-visible:ring-red-500")}
+        className={cn(
+          "h-11 transition-colors duration-200",
+          error && "border-red-500",
+          error && "focus-visible:ring-red-500",
+        )}
       />
 
       {ayuda ? (
@@ -86,7 +91,8 @@ export function Field({
       {error ? (
         <p
           id={idError}
-          className="flex items-start gap-1.5 text-xs leading-snug text-red-700 dark:text-red-300"
+          className="flex items-start gap-1.5 text-xs leading-snug text-red-700 dark:text-red-300 mt-1"
+          aria-live="polite"
         >
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{error}</span>

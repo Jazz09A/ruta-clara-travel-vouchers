@@ -137,6 +137,9 @@ function ArranquePublico({ token }: { token: string }) {
   const queryClient = useQueryClient();
   const [pasoForzado, setPasoForzado] = useState<Pantalla | null>(null);
   const [errorPaso, setErrorPaso] = useState<string | null>(null);
+  // Errores de validación por campo que devuelve el servidor (422 con
+  // `detalles`), para pintarlos junto a su campo y desplazar la vista hasta él.
+  const [erroresPaso, setErroresPaso] = useState<Record<string, string>>({});
   const [continuarCargando, setContinuarCargando] = useState(false);
   const [iniciando, setIniciando] = useState(false);
   const [errorInicio, setErrorInicio] = useState<string | null>(null);
@@ -263,6 +266,7 @@ function ArranquePublico({ token }: { token: string }) {
     const destino = PANTALLA_POR_PASO[id as PasoActual];
     if (!destino) return;
     setErrorPaso(null);
+    setErroresPaso({});
     setPasoForzado(destino);
   };
 
@@ -277,16 +281,27 @@ function ArranquePublico({ token }: { token: string }) {
   const avanzar = async (paso: string, payload: Record<string, unknown> = {}): Promise<boolean> => {
     setContinuarCargando(true);
     setErrorPaso(null);
+    setErroresPaso({});
     try {
       await completarPaso(paso, payload);
       setPasoForzado(null);
       return true;
     } catch (error) {
-      // Si el servidor detalló los campos (p. ej. falta la foto del
-      // documento), se muestra el mensaje específico en vez del genérico.
-      const detalle =
-        esApiError(error) && error.detalles?.length ? (error.detalles[0]?.mensaje ?? null) : null;
-      setErrorPaso(detalle ?? mensajeDeError(error));
+      // Si el servidor detalló los campos (p. ej. una cédula con mal formato o
+      // falta la foto del documento), cada mensaje se pinta junto a su campo y
+      // se informa el primero en el aviso general.
+      if (esApiError(error) && error.detalles?.length) {
+        const porCampo: Record<string, string> = {};
+        for (const detalle of error.detalles) {
+          if (detalle.campo && detalle.mensaje) {
+            porCampo[detalle.campo] = detalle.mensaje;
+          }
+        }
+        setErroresPaso(porCampo);
+        setErrorPaso(error.detalles[0]?.mensaje ?? mensajeDeError(error));
+        return false;
+      }
+      setErrorPaso(mensajeDeError(error));
       return false;
     } finally {
       setContinuarCargando(false);
@@ -379,6 +394,7 @@ function ArranquePublico({ token }: { token: string }) {
             onContinuar={() => void avanzar("titular")}
             registrarContinuar={registrarContinuar}
             errorServidor={errorPaso ?? undefined}
+            erroresServidor={erroresPaso}
           />
         );
 
@@ -395,6 +411,7 @@ function ArranquePublico({ token }: { token: string }) {
             onContinuar={() => void avanzar("acompanantes")}
             registrarContinuar={registrarContinuar}
             errorServidor={errorPaso ?? undefined}
+            erroresServidor={erroresPaso}
           />
         );
 

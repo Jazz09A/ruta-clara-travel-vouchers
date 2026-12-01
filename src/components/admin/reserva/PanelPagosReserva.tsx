@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { FileText, TriangleAlert } from "lucide-react";
+import { Download, FileText, TriangleAlert } from "lucide-react";
 
 import { BadgePago } from "@/components/admin/pagos/BadgePago";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,10 @@ export interface PanelPagosReservaProps {
   onRegistrarEfectivo: () => void;
   /** Abre el reembolso de un pago. */
   onReembolsar: (pago: Pago) => void;
+  /** Descarga el comprobante de pago (PDF) de un abono. */
+  onDescargarRecibo?: ((pago: Pago) => void) | undefined;
+  /** Hay un comprobante generándose. */
+  descargandoRecibo?: boolean | undefined;
   className?: string | undefined;
 }
 
@@ -44,6 +48,8 @@ export function PanelPagosReserva({
   puedeReembolsar,
   onRegistrarEfectivo,
   onReembolsar,
+  onDescargarRecibo,
+  descargandoRecibo = false,
   className,
 }: PanelPagosReservaProps) {
   return (
@@ -130,6 +136,20 @@ export function PanelPagosReserva({
               ) : null}
 
               <div className="flex flex-wrap items-center gap-2">
+                {onDescargarRecibo && pago.estado !== "anulado" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={descargandoRecibo}
+                    onClick={() => onDescargarRecibo(pago)}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>Comprobante</span>
+                  </Button>
+                ) : null}
+
                 {puedeValidar && pago.estado === "reportado" ? (
                   <Link
                     to="/admin/pagos/$id"

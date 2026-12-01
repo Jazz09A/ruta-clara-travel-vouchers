@@ -634,6 +634,8 @@ export interface Pago {
   validado_por?: string | undefined;
   validado_en?: string | undefined;
   comprobante?: { nombre: string; tipo: string; tamano: number; preview?: string } | undefined;
+  /** El comprobante de pago (PDF) ya está generado y se puede descargar. */
+  recibo_disponible?: boolean | undefined;
   creado_en: string;
 }
 
@@ -858,6 +860,10 @@ export type CodigoError =
   | "TASA_NO_CONFIGURADA"
   | "ERROR_INTERNO"
   | "STEP_UP_REQUERIDO"
+  /** El abono supera el saldo pendiente de la reserva. */
+  | "MONTO_EXCEDE_SALDO"
+  /** La reserva ya está pagada: no se admiten más abonos. */
+  | "RESERVA_LIQUIDADA"
   /** Login con credenciales válidas, pero la verificación de la sesión (`/auth/yo`) falló. */
   | "VERIFICACION_SESION"
   /** Onboarding ya completado: no se puede crear otro superadmin. */
