@@ -476,9 +476,15 @@ function esValorVacio(valor: Respuesta, tipo: TipoCampo): boolean {
  */
 export function validarCampo(
   campo: CampoDef,
-  valor: Respuesta,
+  valorOriginal: Respuesta,
   opcionesAgotadas: Record<string, boolean>,
 ): ErrorValidacion {
+  // Respuestas heredadas: el sabor del desayuno era multiselect y quedó
+  // guardado como array. Al pasar a `select` se acepta el primer valor.
+  const valor: Respuesta =
+    campo.tipo === "select" && Array.isArray(valorOriginal)
+      ? (valorOriginal[0] ?? null)
+      : valorOriginal;
   if (!esTipoSoportado(campo.tipo)) {
     return campo.obligatorio ? { ok: false, mensaje: MENSAJE_CAMPO_NO_SOPORTADO } : { ok: true };
   }

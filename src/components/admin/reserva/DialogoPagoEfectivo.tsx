@@ -67,7 +67,13 @@ export function DialogoPagoEfectivo({
   }, [abierto, reserva.saldo_usd]);
 
   const montoInvalido = !/^\d+([.,]\d{1,2})?$/.test(monto.trim()) || monto.trim() === "";
-  const listo = !montoInvalido && !cargando;
+  // El abono no puede superar el saldo pendiente (el backend también lo
+  // rechaza con 422 MONTO_EXCEDE_SALDO).
+  const saldoUsd = Number.parseFloat(reserva.saldo_usd || "0");
+  const totalUsd = Number.parseFloat(reserva.total_usd || "0");
+  const montoNum = Number.parseFloat(monto.trim().replace(",", "."));
+  const excedeSaldo = totalUsd > 0 && Number.isFinite(montoNum) && montoNum > saldoUsd + 0.005;
+  const listo = !montoInvalido && !excedeSaldo && !cargando;
 
   return (
     <Dialog open={abierto} onOpenChange={onAbiertoChange}>
@@ -89,7 +95,7 @@ export function DialogoPagoEfectivo({
               inputMode="decimal"
               value={monto}
               onChange={(evento) => setMonto(evento.target.value)}
-              aria-invalid={montoInvalido || undefined}
+              aria-invalid={montoInvalido || excedeSaldo || undefined}
               aria-describedby="efectivo-monto-ayuda"
               placeholder="0.00"
               className="h-11"
@@ -98,10 +104,16 @@ export function DialogoPagoEfectivo({
               id="efectivo-monto-ayuda"
               className={cn(
                 "text-xs",
-                montoInvalido ? "text-red-700 dark:text-red-300" : "text-muted-foreground",
+                montoInvalido || excedeSaldo
+                  ? "text-red-700 dark:text-red-300"
+                  : "text-muted-foreground",
               )}
             >
-              {montoInvalido ? "Escribe un monto válido, por ejemplo 55.00." : "En dólares."}
+              {montoInvalido
+                ? "Escribe un monto válido, por ejemplo 55.00."
+                : excedeSaldo
+                  ? `El monto supera el saldo pendiente (${formatUsd(reserva.saldo_usd)}).`
+                  : "En dólares."}
             </p>
           </div>
 

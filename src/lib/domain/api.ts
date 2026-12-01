@@ -430,6 +430,11 @@ export interface ApiAdmin {
   pagos(filtros: FiltroPagos): Promise<Pagina<Pago & { reserva: Reserva }>>;
   pago(id: string): Promise<Pago & { reserva: Reserva; comprobante_url?: string }>;
   /**
+   * Comprobante de pago (PDF) del abono. El servidor lo genera si aún no
+   * existe y devuelve una URL firmada de corta vigencia.
+   */
+  reciboPago(id: string): Promise<{ url: string; expira_en: string }>;
+  /**
    * URL firmada de corta vigencia para un archivo privado (p. ej. la foto
    * del documento de identidad de un pasajero). La consulta de la foto
    * queda registrada en la auditoría del servidor.
@@ -443,7 +448,7 @@ export interface ApiAdmin {
   registrarPagoEfectivo(
     id: string,
     body: { monto: string; referencia?: string; nota?: string },
-  ): Promise<{ ok: true }>;
+  ): Promise<{ ok: true; pago_id: string }>;
   /**
    * Anota los datos de un pago desde la reserva (el cliente no reporta nada):
    * el pago **nace aprobado** — no hay cola ni validación — y, si cubre el

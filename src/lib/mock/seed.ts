@@ -338,7 +338,7 @@ const CAMPOS_ROQUES_V2: CamposFormulario = [
     id: "sabor_desayuno",
     label: "Sabor del desayuno",
     ayuda: "Selecciona el sabor de empanada para cada pasajero.",
-    tipo: "multiselect",
+    tipo: "select",
     alcance: "por_pasajero",
     obligatorio: true,
     opciones: [
@@ -372,7 +372,7 @@ function crearFormularios(ahora: number): Formulario[] {
             id: "sabor_desayuno",
             label: "Sabor del desayuno",
             ayuda: "Selecciona el sabor de empanada para cada pasajero.",
-            tipo: "multiselect",
+            tipo: "select",
             alcance: "por_pasajero",
             obligatorio: true,
             opciones: [
@@ -399,7 +399,7 @@ function crearFormularios(ahora: number): Formulario[] {
             id: "sabor_desayuno",
             label: "Sabor del desayuno",
             ayuda: "Selecciona el sabor de empanada para cada pasajero.",
-            tipo: "multiselect",
+            tipo: "select",
             alcance: "por_pasajero",
             obligatorio: true,
             opciones: [
@@ -426,7 +426,7 @@ function crearFormularios(ahora: number): Formulario[] {
             id: "sabor_desayuno",
             label: "Sabor del desayuno",
             ayuda: "Selecciona el sabor de empanada para cada pasajero.",
-            tipo: "multiselect",
+            tipo: "select",
             alcance: "por_pasajero",
             obligatorio: true,
             opciones: [

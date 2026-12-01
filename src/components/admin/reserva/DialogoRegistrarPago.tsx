@@ -102,10 +102,25 @@ export function DialogoRegistrarPago({
 
   const montoInvalido = !/^\d+([.,]\d{1,2})?$/.test(monto.trim());
   const fechaInvalida = !/^\d{4}-\d{2}-\d{2}$/.test(fecha);
-  const listo =
-    Boolean(metodo) && !montoInvalido && monto.trim() !== "" && !fechaInvalida && !cargando;
-
   const enBolivares = metodoActual?.moneda === "VES";
+
+  // Tope del abono: el monto (convertido a USD si es en bolívares) no puede
+  // superar el saldo pendiente. El backend aplica la misma regla.
+  const saldoUsd = Number.parseFloat(reserva.saldo_usd || "0");
+  const totalUsd = Number.parseFloat(reserva.total_usd || "0");
+  const tasaVigente = consultaConfig.data?.tasa.find((t) => t.vigente)?.valor ?? null;
+  const montoNum = Number.parseFloat(monto.trim().replace(",", "."));
+  const montoUsd =
+    enBolivares && tasaVigente ? montoNum / Number.parseFloat(tasaVigente) : montoNum;
+  const excedeSaldo = totalUsd > 0 && Number.isFinite(montoUsd) && montoUsd > saldoUsd + 0.005;
+
+  const listo =
+    Boolean(metodo) &&
+    !montoInvalido &&
+    monto.trim() !== "" &&
+    !fechaInvalida &&
+    !excedeSaldo &&
+    !cargando;
 
   return (
     <Dialog open={abierto} onOpenChange={onAbiertoChange}>
@@ -154,7 +169,7 @@ export function DialogoRegistrarPago({
                 inputMode="decimal"
                 value={monto}
                 onChange={(evento) => setMonto(evento.target.value)}
-                aria-invalid={montoInvalido || undefined}
+                aria-invalid={montoInvalido || excedeSaldo || undefined}
                 aria-describedby="pago-monto-ayuda"
                 placeholder="0.00"
                 className="h-11"
@@ -163,14 +178,18 @@ export function DialogoRegistrarPago({
                 id="pago-monto-ayuda"
                 className={cn(
                   "text-xs",
-                  montoInvalido ? "text-red-700 dark:text-red-300" : "text-muted-foreground",
+                  montoInvalido || excedeSaldo
+                    ? "text-red-700 dark:text-red-300"
+                    : "text-muted-foreground",
                 )}
               >
                 {montoInvalido
                   ? "Escribe un monto válido, por ejemplo 55.00."
-                  : enBolivares
-                    ? "En bolívares; el equivalente USD usa la tasa vigente."
-                    : "En dólares."}
+                  : excedeSaldo
+                    ? `El monto supera el saldo pendiente (${formatUsd(reserva.saldo_usd)}).`
+                    : enBolivares
+                      ? "En bolívares; el equivalente USD usa la tasa vigente."
+                      : "En dólares."}
               </p>
             </div>
 

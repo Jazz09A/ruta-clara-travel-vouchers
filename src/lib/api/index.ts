@@ -576,6 +576,10 @@ const admin = {
 
   pago: (id: string) => peticion(`/adminfx/pagos/${id}`, { admin: true }),
 
+  /** Comprobante de pago (PDF) del abono; el servidor lo genera si falta. */
+  reciboPago: (id: string) =>
+    peticion<{ url: string; expira_en: string }>(`/adminfx/pagos/${id}/recibo`, { admin: true }),
+
   validarPago: (id: string, body: AccionValidacion) =>
     peticion(`/adminfx/pagos/${id}/validar`, { metodo: "POST", admin: true, body }),
 
