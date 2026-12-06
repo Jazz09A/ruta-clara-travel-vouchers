@@ -43,9 +43,7 @@ function ConfiguracionGeneral() {
     setForm({
       minutos_inactividad: String(config.minutos_inactividad ?? 30),
       hold_horas: String(config.hold_horas ?? 24),
-      enlace_vigencia_horas: String(
-        config.enlace_vigencia_horas ?? config.enlace_vigencia_h ?? 72,
-      ),
+      enlace_vigencia_horas: String(config.enlace_vigencia_horas ?? config.enlace_vigencia_h ?? 72),
       agencia_whatsapp: config.whatsapp_agencia?.trim() || config.agencia_whatsapp || "",
     });
   }, [config]);
@@ -90,7 +88,7 @@ function ConfiguracionGeneral() {
       nuevosErrores["enlace_vigencia_horas"] =
         "La vigencia del enlace debe ser mayor que el tiempo para completar el formulario.";
     }
-    if (!/^\+?\d{8,15}$/.test(whatsapp.replace(/[\s()\-]/g, ""))) {
+    if (!/^\+?\d{8,15}$/.test(whatsapp.replace(/[\s()-]/g, ""))) {
       nuevosErrores["agencia_whatsapp"] =
         "Incluye el código de país y un número válido, por ejemplo +58 414 1234567.";
     }
@@ -256,9 +254,7 @@ function ConfiguracionGeneral() {
               label="Vigencia del enlace del cliente (horas)"
               type="number"
               value={form.enlace_vigencia_horas}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, enlace_vigencia_horas: e.target.value }))
-              }
+              onChange={(e) => setForm((f) => ({ ...f, enlace_vigencia_horas: e.target.value }))}
               ayuda="Debe ser mayor que el hold. El enlace sigue funcionando después de que la reserva expira para que el cliente vea el estado y pueda contactarte."
               min="2"
               max="720"

@@ -3793,19 +3793,13 @@ const admin: ApiSurface["admin"] = {
         err(422, "VALIDACION", mensaje, { detalles: [{ campo, mensaje }] });
 
       if (!Number.isInteger(minutos) || minutos < 5 || minutos > 1440) {
-        throw invalido(
-          "minutos_inactividad",
-          "Usa un número entero entre 5 y 1440 minutos.",
-        );
+        throw invalido("minutos_inactividad", "Usa un número entero entre 5 y 1440 minutos.");
       }
       if (!Number.isInteger(hold) || hold < 1 || hold > 72) {
         throw invalido("hold_horas", "Usa un número entero entre 1 y 72 horas.");
       }
       if (!Number.isInteger(enlace) || enlace < 2 || enlace > 720) {
-        throw invalido(
-          "enlace_vigencia_horas",
-          "Usa un número entero entre 2 y 720 horas.",
-        );
+        throw invalido("enlace_vigencia_horas", "Usa un número entero entre 2 y 720 horas.");
       }
       if (enlace <= hold) {
         throw invalido(
