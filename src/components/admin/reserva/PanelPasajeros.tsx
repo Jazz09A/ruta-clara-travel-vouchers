@@ -8,8 +8,9 @@ import { cn } from "@/lib/utils";
 /**
  * Panel de **pasajeros y respuestas** de la reserva (A-07).
  *
- * Los datos sensibles van enmascarados. El revelado es temporal, pide
- * motivo y queda auditado (SEG-05).
+ * Los documentos van enmascarados; la fecha de nacimiento se muestra en
+ * claro. El revelado del documento es temporal, pide motivo y queda
+ * auditado (SEG-05).
  */
 
 /**
@@ -120,9 +121,7 @@ export function PanelPasajeros({
         <h2 className="text-sm font-bold text-foreground">
           {`Pasajeros y respuestas (${pasajeros.length})`}
         </h2>
-        <p className="text-xs text-muted-foreground">
-          Los documentos y fechas de nacimiento están enmascarados.
-        </p>
+        <p className="text-xs text-muted-foreground">Los documentos están enmascarados.</p>
       </header>
 
       <div className="flex flex-col gap-3">
@@ -149,7 +148,6 @@ export function PanelPasajeros({
               : undefined;
 
           const claveDocumento = `${pasajero.ref_cliente}:documento`;
-          const claveNacimiento = `${pasajero.ref_cliente}:fecha_nacimiento`;
 
           return (
             <TarjetaPasajero
@@ -159,10 +157,7 @@ export function PanelPasajeros({
               selecciones={selecciones}
               puntoSalida={puntoSalida}
               documentoRevelado={revelados[claveDocumento]?.valor}
-              nacimientoRevelado={revelados[claveNacimiento]?.valor}
-              segundosRevelado={
-                segundosRestantes(claveDocumento) ?? segundosRestantes(claveNacimiento)
-              }
+              segundosRevelado={segundosRestantes(claveDocumento)}
               puedeRevelar={puedeRevelar}
               onRevelar={(campo) => onRevelar(campo, pasajero.ref_cliente)}
               onOcultar={(campo) => onOcultar(campo, pasajero.ref_cliente)}

@@ -21,9 +21,10 @@ import { cn } from "@/lib/utils";
 /**
  * C-17 · Tarjeta de un pasajero (A-07).
  *
- * Los datos sensibles (documento y fecha de nacimiento) están **enmascarados
- * por defecto**. El revelado es temporal (30 s), exige motivo y queda
- * auditado (SEG-05). Nunca se copian solos al portapapeles (SEG-07).
+ * El documento está **enmascarado por defecto**; la fecha de nacimiento se
+ * muestra en claro. El revelado del documento es temporal (30 s), exige
+ * motivo y queda auditado (SEG-05). Nunca se copian solos al portapapeles
+ * (SEG-07).
  */
 
 /** Selección de un campo del formulario, ya traducida a texto legible. */
@@ -36,7 +37,7 @@ export interface SeleccionMostrada {
   valor: string;
 }
 
-export type CampoRevelable = "documento" | "fecha_nacimiento";
+export type CampoRevelable = "documento";
 
 export interface TarjetaPasajeroProps {
   /** Datos del pasajero. */
@@ -49,8 +50,6 @@ export interface TarjetaPasajeroProps {
   puntoSalida?: string | undefined;
   /** Documento en claro, si está revelado. */
   documentoRevelado: string | undefined;
-  /** Fecha de nacimiento en claro, si está revelada. */
-  nacimientoRevelado: string | undefined;
   /** Segundos que faltan para volver a enmascarar. */
   segundosRevelado: number | null;
   /** El rol puede revelar datos sensibles. */
@@ -87,7 +86,6 @@ export function TarjetaPasajero({
   selecciones,
   puntoSalida,
   documentoRevelado,
-  nacimientoRevelado,
   segundosRevelado,
   puedeRevelar,
   onRevelar,
@@ -96,11 +94,9 @@ export function TarjetaPasajero({
   const documento = documentoRevelado ?? maskDocumento(pasajero.tipo_doc, pasajero.documento);
   const enmascarado = !documentoRevelado;
 
-  const nacimiento = nacimientoRevelado
-    ? formatFechaNacimiento(nacimientoRevelado)
-    : pasajero.fecha_nacimiento
-      ? "••/••/••••"
-      : "Sin completar";
+  const nacimiento = pasajero.fecha_nacimiento
+    ? formatFechaNacimiento(pasajero.fecha_nacimiento)
+    : "Sin completar";
 
   const tieneAlergia =
     pasajero.respuestas["tiene_alergias"] === true ||
@@ -232,22 +228,6 @@ export function TarjetaPasajero({
               <span>{enmascarado ? "Ver documento" : "Documento visible"}</span>
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11"
-              onClick={() => onRevelar("fecha_nacimiento")}
-              disabled={Boolean(nacimientoRevelado)}
-            >
-              {nacimientoRevelado ? (
-                <EyeOff className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Eye className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span>{nacimientoRevelado ? "Fecha visible" : "Ver fecha de nacimiento"}</span>
-            </Button>
-
             {pasajero.documento_imagen_id ? (
               <Button
                 type="button"
@@ -262,16 +242,13 @@ export function TarjetaPasajero({
               </Button>
             ) : null}
 
-            {documentoRevelado || nacimientoRevelado ? (
+            {documentoRevelado ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="min-h-11"
-                onClick={() => {
-                  onOcultar("documento");
-                  onOcultar("fecha_nacimiento");
-                }}
+                onClick={() => onOcultar("documento")}
               >
                 Volver a enmascarar
               </Button>

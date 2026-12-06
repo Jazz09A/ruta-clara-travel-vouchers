@@ -11,7 +11,6 @@ import type { CampoRevelable } from "./TarjetaPasajero";
 
 const TITULOS: Record<CampoRevelable, string> = {
   documento: "documento",
-  fecha_nacimiento: "fecha de nacimiento",
 };
 
 export interface DialogoRevelarDatoProps {
