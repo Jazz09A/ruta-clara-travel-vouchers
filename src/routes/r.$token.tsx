@@ -205,17 +205,21 @@ function ArranquePublico({ token }: { token: string }) {
   }
 
   if (error && !reserva) {
+    const whatsappError =
+      esApiError(error) && typeof error.data?.["whatsapp"] === "string"
+        ? error.data["whatsapp"]
+        : undefined;
     if (esApiError(error) && error.codigo === "ENLACE_INVALIDO") {
       return (
         <PantallaBloqueada titulo="Este enlace no es válido">
-          <EnlaceInvalido />
+          <EnlaceInvalido telefonoWhatsapp={whatsappError} />
         </PantallaBloqueada>
       );
     }
     if (esApiError(error) && error.codigo === "ENLACE_VENCIDO") {
       return (
         <PantallaBloqueada titulo="Tu enlace venció">
-          <EnlaceVencido />
+          <EnlaceVencido telefonoWhatsapp={whatsappError} />
         </PantallaBloqueada>
       );
     }
@@ -247,12 +251,17 @@ function ArranquePublico({ token }: { token: string }) {
   if (progreso.cerrada || pasoServidor === "cerrada") {
     const motivo = progreso.motivo_cierre ?? reserva.motivo_cierre;
     return (
-      <PantallaBloqueada titulo="Reserva cerrada">
+      <PantallaBloqueada titulo={motivo === "expiracion" ? "Tu reserva expiró" : "Reserva cerrada"}>
         <EstadoBloqueante
           titulo={tituloDeCierre(motivo)}
           mensaje={<p>{mensajeDeCierre(motivo)}</p>}
           motivo={motivo}
-          whatsappMensaje={`Hola, mi reserva ${reserva.ref_corta} aparece como cerrada. ¿Qué puedo hacer?`}
+          whatsappMensaje={
+            motivo === "expiracion"
+              ? `Hola, mi reserva ${reserva.ref_corta} expiró. ¿Pueden ayudarme?`
+              : `Hola, mi reserva ${reserva.ref_corta} aparece como cerrada. ¿Qué puedo hacer?`
+          }
+          telefonoWhatsapp={config?.agencia_whatsapp}
           tono="aviso"
         />
       </PantallaBloqueada>
@@ -287,6 +296,17 @@ function ArranquePublico({ token }: { token: string }) {
       setPasoForzado(null);
       return true;
     } catch (error) {
+      // La reserva venció mientras el cliente estaba en el formulario. El
+      // enlace sigue siendo válido: recargamos para mostrar la pantalla P-12.
+      if (
+        esApiError(error) &&
+        (error.codigo === "RESERVA_EXPIRADA" || error.codigo === "RESERVA_CERRADA")
+      ) {
+        setPasoForzado("cerrada");
+        void queryClient.invalidateQueries({ queryKey: ["reserva", token] });
+        return false;
+      }
+
       // Si el servidor detalló los campos (p. ej. una cédula con mal formato o
       // falta la foto del documento), cada mensaje se pinta junto a su campo y
       // se informa el primero en el aviso general.
@@ -314,7 +334,13 @@ function ArranquePublico({ token }: { token: string }) {
     try {
       await iniciar();
     } catch (error) {
-      if (esApiError(error) && error.codigo === "CAPTCHA_FALLIDO") {
+      if (
+        esApiError(error) &&
+        (error.codigo === "RESERVA_EXPIRADA" || error.codigo === "RESERVA_CERRADA")
+      ) {
+        setPasoForzado("cerrada");
+        void queryClient.invalidateQueries({ queryKey: ["reserva", token] });
+      } else if (esApiError(error) && error.codigo === "CAPTCHA_FALLIDO") {
         setIntentosCaptcha((valor) => valor + 1);
         setErrorInicio("No pudimos verificar que eres una persona. Intenta de nuevo");
       } else if (
@@ -555,6 +581,7 @@ function ArranquePublico({ token }: { token: string }) {
               </p>
             }
             whatsappMensaje={mensajeWhatsapp}
+            telefonoWhatsapp={config?.agencia_whatsapp}
           />
         );
     }
@@ -753,7 +780,7 @@ function tituloDeCierre(motivo: string | undefined): string {
     case "cancelada":
       return "Esta reserva fue cancelada";
     case "expiracion":
-      return "Tu cupo se liberó porque venció el tiempo";
+      return "Tu reserva expiró";
     case "fecha_cancelada":
       return "La salida fue cancelada";
     case "fuerza_mayor":
@@ -768,7 +795,7 @@ function mensajeDeCierre(motivo: string | undefined): string {
     case "cancelada":
       return "Si hiciste un pago, escríbenos y te devolvemos el dinero.";
     case "expiracion":
-      return "Tu cupo quedó libre porque venció el tiempo de reserva. Si ya pagaste, escríbenos y lo resolvemos.";
+      return "El tiempo para completar la reserva terminó y el cupo se liberó. Tu enlace sigue disponible; escríbenos por WhatsApp y lo revisamos contigo.";
     case "fecha_cancelada":
       return "Escríbenos y te ayudamos a reprogramar o a devolverte el dinero.";
     default:

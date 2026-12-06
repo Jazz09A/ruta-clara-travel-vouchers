@@ -690,12 +690,16 @@ export interface PlantillaMensaje {
 export interface Configuracion {
   agencia_nombre: string;
   agencia_whatsapp: string;
+  /** Clave canónica del WhatsApp; `agencia_whatsapp` se mantiene por compatibilidad. */
+  whatsapp_agencia?: string | null | undefined;
   agencia_email: string;
   agencia_direccion: string;
   idioma: "es";
   zona_horaria: string;
   hold_horas: number;
   enlace_vigencia_horas: number;
+  /** Clave heredada que aún puede existir antes de guardar desde el panel. */
+  enlace_vigencia_h?: number | undefined;
   abono_minimo_porcentaje: number;
   max_pasajeros_reserva: number;
   permite_sobreventa: boolean;
@@ -840,6 +844,8 @@ export type CodigoError =
   | "TERMINOS_ACTUALIZADOS"
   | "FIRMA_PENDIENTE"
   | "RESERVA_CERRADA"
+  /** La reserva venció por inactividad, pero el enlace sigue vigente. */
+  | "RESERVA_EXPIRADA"
   /** El reporte de pago del cliente está desactivado por la agencia. */
   | "PAGO_CLIENTE_DESACTIVADO"
   | "REFERENCIA_YA_APROBADA"

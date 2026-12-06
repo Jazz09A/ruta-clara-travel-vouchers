@@ -72,7 +72,8 @@ const TIPOS_EXPORTACION: {
   {
     valor: "cocina",
     etiqueta: "Cocina",
-    descripcion: "Conteo por opción y detalle por pasajero: desayuno, almuerzo, alergias y punto de salida",
+    descripcion:
+      "Conteo por opción y detalle por pasajero: desayuno, almuerzo, alergias y punto de salida",
     requiereSalida: true,
   },
 ];

@@ -502,4 +502,25 @@ describe("API simulada — ciclo de vida de una reserva", () => {
       codigo: "ENLACE_VENCIDO",
     });
   });
+
+  it("el panel guarda los tiempos y el WhatsApp, y rechaza un enlace más corto que el hold", async () => {
+    await api.admin.guardarConfiguracion({
+      minutos_inactividad: 60,
+      hold_horas: 24,
+      enlace_vigencia_horas: 48,
+      agencia_whatsapp: "+584141563709",
+    });
+    const { config } = await api.admin.configuracion();
+    expect(config.minutos_inactividad).toBe(60);
+    expect(config.hold_horas).toBe(24);
+    expect(config.enlace_vigencia_horas).toBe(48);
+    expect(config.agencia_whatsapp).toBe("+584141563709");
+
+    await expect(
+      api.admin.guardarConfiguracion({ enlace_vigencia_horas: 12 }),
+    ).rejects.toMatchObject({
+      status: 422,
+      codigo: "VALIDACION",
+    });
+  });
 });

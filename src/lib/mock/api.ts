@@ -857,7 +857,11 @@ function validarHold(r: Reserva): void {
     r.paso_actual = "cerrada";
     r.motivo_cierre = "expiracion";
     guardarReserva(r);
-    throw err(410, "ENLACE_VENCIDO", "Tu enlace venció.");
+    throw err(
+      410,
+      "RESERVA_EXPIRADA",
+      "El tiempo para completar esta reserva terminó. Escríbenos por WhatsApp.",
+    );
   }
 }
 
@@ -3774,7 +3778,44 @@ const admin: ApiSurface["admin"] = {
 
   async guardarConfiguracion(body) {
     const datos = db();
-    datos.config = { ...datos.config, ...body };
+    const prospecto = { ...datos.config, ...body };
+
+    const tocaTiempos =
+      body.minutos_inactividad !== undefined ||
+      body.hold_horas !== undefined ||
+      body.enlace_vigencia_horas !== undefined;
+
+    if (tocaTiempos) {
+      const minutos = Number(prospecto.minutos_inactividad);
+      const hold = Number(prospecto.hold_horas);
+      const enlace = Number(prospecto.enlace_vigencia_horas);
+      const invalido = (campo: string, mensaje: string) =>
+        err(422, "VALIDACION", mensaje, { detalles: [{ campo, mensaje }] });
+
+      if (!Number.isInteger(minutos) || minutos < 5 || minutos > 1440) {
+        throw invalido("minutos_inactividad", "Usa un número entero entre 5 y 1440 minutos.");
+      }
+      if (!Number.isInteger(hold) || hold < 1 || hold > 72) {
+        throw invalido("hold_horas", "Usa un número entero entre 1 y 72 horas.");
+      }
+      if (!Number.isInteger(enlace) || enlace < 2 || enlace > 720) {
+        throw invalido("enlace_vigencia_horas", "Usa un número entero entre 2 y 720 horas.");
+      }
+      if (enlace <= hold) {
+        throw invalido(
+          "enlace_vigencia_horas",
+          "La vigencia del enlace debe ser mayor que el hold de la reserva.",
+        );
+      }
+      if (enlace * 60 <= minutos) {
+        throw invalido(
+          "enlace_vigencia_horas",
+          "La vigencia del enlace debe ser mayor que el tiempo para completar el formulario.",
+        );
+      }
+    }
+
+    datos.config = prospecto;
     return datos.config;
   },
 

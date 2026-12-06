@@ -7,14 +7,14 @@ import {
   Clock,
   Download,
   FileText,
-  Mail,
   MapPin,
-  MessageCircle,
   Users,
 } from "lucide-react";
 
-import { api, apiAbsUrl } from "@/lib/api";
+import { api, apiAbsUrl, WS_VOUCHER_URL } from "@/lib/api";
+import { Progress } from "@/components/ui/progress";
 import type {
+  Configuracion,
   FechaTour,
   Formulario,
   PuntoAbordaje,
@@ -34,15 +34,31 @@ import type { ContextoReserva } from "../use-reserva";
  * P-13 — Reserva confirmada y voucher (Spec §5, P-13 / RF-8.6).
  *
  * El voucher se pide **al pulsar** (la URL firmada dura 5 minutos y no se
- * cachea). Si el servidor lo está generando, se muestra el estado y se
- * consulta cada 3 s hasta 60 s.
+ * cachea). Si el servidor lo está generando, se muestra una **barra de
+ * progreso** y el estado cambia **solo** al terminar: el backend avisa por
+ * WebSocket (`voucher.listo`) y el polling cada 3 s queda de respaldo —
+ * el cliente nunca tiene que recargar la página.
  */
 
 type EstadoVoucher = "inactivo" | "preparando" | "generando" | "listo" | "error" | "por_correo";
 
-/** Texto de la plantilla de WhatsApp de la agencia. */
-const PLANTILLA_VOUCHER =
-  "¡Hola {nombre}! Te enviamos tu voucher de {tour} (salida {fecha}). Referencia {ref_corta}. Muéstralo en el punto de abordaje.";
+/**
+ * Consultas de respaldo mientras el WebSocket no haya avisado (3 s por
+ * consulta, 2 min de ventana: el worker genera el voucher en segundo plano).
+ */
+const MAX_INTENTOS_VOUCHER = 40;
+
+/** Progreso visual por intento: avanza rápido y frena cerca del final. */
+function progresoDeIntento(intento: number): number {
+  return Math.min(95, Math.round(100 * (1 - Math.exp(-intento / 12))));
+}
+
+// [2026-12] Envío del voucher por WhatsApp/correo desactivado por ahora
+// (decisión de la agencia). Se reactiva devolviendo el botón, su función y
+// la plantilla de abajo.
+// /** Texto de la plantilla de WhatsApp de la agencia. */
+// const PLANTILLA_VOUCHER =
+//   "¡Hola {nombre}! Te enviamos tu voucher de {tour} (salida {fecha}). Referencia {ref_corta}. Muéstralo en el punto de abordaje.";
 
 export interface VoucherProps {
   token: string;
@@ -64,6 +80,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
     tour?: Tour | undefined;
     fecha?: FechaTour | undefined;
     formulario?: Formulario | undefined;
+    config?: Configuracion | undefined;
   }>({
     queryKey: ["reserva", token],
     queryFn: () => api.publica.reserva(token),
@@ -86,52 +103,99 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
     };
   }, [consultaReserva.data]);
   const saldoUsd = consultaResumen.data?.saldo_usd ?? reserva?.saldo_usd ?? "0.00";
+  const whatsapp = consultaReserva.data?.config?.agencia_whatsapp ?? MARCA.whatsapp;
 
   const [estadoVoucher, setEstadoVoucher] = useState<EstadoVoucher>("inactivo");
   const [urlVoucher, setUrlVoucher] = useState("");
   const [errorVoucher, setErrorVoucher] = useState("");
+  const [progresoVoucher, setProgresoVoucher] = useState(0);
   const intentosRef = useRef(0);
+  const consultaEnVueloRef = useRef(false);
 
   const salida = resolverSalida(reserva);
   const puntosDelVoucher = useMemo(() => mapaPuntos(reserva), [reserva]);
   const titular = reserva?.pasajeros.find((pasajero) => pasajero.es_titular) ?? null;
-  const correoTitular = titular?.correo ?? "";
+  // [2026-12] Desactivado junto al envío por correo (ver PLANTILLA_VOUCHER).
+  // const correoTitular = titular?.correo ?? "";
 
-  // Generación del voucher: se consulta cada 3 s hasta 60 s (Spec §5, P-13).
+  // Generación del voucher (Spec §5, P-13): el estado cambia **solo**
+  // cuando termina — sin recargar. El WebSocket de abajo avisa al instante
+  // y este polling cada 3 s queda de respaldo.
   useEffect(() => {
     if (estadoVoucher !== "generando") return;
-    if (intentosRef.current >= 20) {
-      setEstadoVoucher("error");
-      setErrorVoucher("Te lo enviaremos por correo en unos minutos");
-      return;
-    }
-    const id = window.setTimeout(() => {
+    const id = window.setInterval(() => {
+      if (consultaEnVueloRef.current) return;
+      if (intentosRef.current >= MAX_INTENTOS_VOUCHER) {
+        window.clearInterval(id);
+        setEstadoVoucher("error");
+        setErrorVoucher(
+          "El voucher está tardando más de lo normal. Toca de nuevo «Descargar voucher PDF» para reintentar.",
+        );
+        return;
+      }
+      consultaEnVueloRef.current = true;
       intentosRef.current += 1;
+      setProgresoVoucher((previo) => Math.max(previo, progresoDeIntento(intentosRef.current)));
       void api.publica
         .voucher(token)
         .then((resultado) => {
           if (resultado.estado === "listo" && resultado.url_descarga) {
             setUrlVoucher(resultado.url_descarga);
+            setProgresoVoucher(100);
             setEstadoVoucher("listo");
             return;
           }
           if (resultado.estado === "error") {
             setEstadoVoucher("error");
             setErrorVoucher(
-              "No pudimos generar el voucher. Te lo enviamos por correo en unos minutos.",
+              "No pudimos generar el voucher. Toca de nuevo «Descargar voucher PDF» para reintentar; si sigue fallando, escríbenos por WhatsApp.",
             );
-            return;
           }
-          setEstadoVoucher("generando");
         })
         .catch(() => {
           setEstadoVoucher("error");
           setErrorVoucher(
-            "No pudimos generar el voucher. Te lo enviamos por correo en unos minutos.",
+            "No pudimos generar el voucher. Toca de nuevo «Descargar voucher PDF» para reintentar; si sigue fallando, escríbenos por WhatsApp.",
           );
+        })
+        .finally(() => {
+          consultaEnVueloRef.current = false;
         });
     }, 3000);
-    return () => window.clearTimeout(id);
+    return () => window.clearInterval(id);
+  }, [estadoVoucher, token]);
+
+  // WebSocket: el backend emite `voucher.listo` apenas el PDF queda
+  // generado; se pide la URL firmada y el botón se habilita al momento.
+  useEffect(() => {
+    if (estadoVoucher !== "generando" || typeof WebSocket === "undefined") return;
+    const socket = new WebSocket(`${WS_VOUCHER_URL}?token=${encodeURIComponent(token)}`);
+    socket.onmessage = (evento) => {
+      let tipo = "";
+      try {
+        tipo = String((JSON.parse(String(evento.data)) as { tipo?: string }).tipo ?? "");
+      } catch {
+        return;
+      }
+      if (tipo !== "voucher.listo") return;
+      void api.publica
+        .voucher(token)
+        .then((resultado) => {
+          if (resultado.estado === "listo" && resultado.url_descarga) {
+            setUrlVoucher(resultado.url_descarga);
+            setProgresoVoucher(100);
+            setEstadoVoucher("listo");
+          }
+        })
+        .catch(() => {
+          /* el polling de respaldo sigue buscando la URL firmada. */
+        });
+    };
+    return () => {
+      if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
+    };
   }, [estadoVoucher, token]);
 
   /** Pide el voucher al servidor (la URL firmada no se cachea). */
@@ -143,17 +207,20 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
       const resultado = await api.publica.voucher(token);
       if (resultado.estado === "listo" && resultado.url_descarga) {
         setUrlVoucher(resultado.url_descarga);
+        setProgresoVoucher(100);
         setEstadoVoucher("listo");
         return resultado.url_descarga;
       }
       if (resultado.estado === "error") {
         setEstadoVoucher("error");
         setErrorVoucher(
-          "No pudimos generar el voucher. Te lo enviamos por correo en unos minutos.",
+          "No pudimos generar el voucher. Toca de nuevo «Descargar voucher PDF» para reintentar; si sigue fallando, escríbenos por WhatsApp.",
         );
         return "";
       }
       intentosRef.current = 0;
+      consultaEnVueloRef.current = false;
+      setProgresoVoucher(progresoDeIntento(1));
       setEstadoVoucher("generando");
       return "";
     } catch (error) {
@@ -161,7 +228,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
       setErrorVoucher(
         error instanceof Error && error.message
           ? error.message
-          : "No pudimos generar el voucher. Te lo enviamos por correo en unos minutos.",
+          : "No pudimos generar el voucher. Inténtalo de nuevo en unos segundos.",
       );
       onReservaCerrada?.();
       return "";
@@ -175,20 +242,21 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
     window.location.assign(apiAbsUrl(url));
   };
 
-  const compartirPorWhatsApp = async () => {
-    const url = await prepararVoucher();
-    if (!url) return;
-    const absoluta = apiAbsUrl(url);
-    const mensaje = PLANTILLA_VOUCHER.replace("{nombre}", titular?.nombre ?? "")
-      .replace("{tour}", salida.tour)
-      .replace("{fecha}", salida.fecha ? formatDate(salida.fecha) : "")
-      .replace("{ref_corta}", refCorta ?? reserva?.ref_corta ?? "");
-    window.open(
-      `https://wa.me/${MARCA.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`${mensaje}\n${absoluta}`)}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
-  };
+  // [2026-12] Envío por WhatsApp desactivado por ahora (ver PLANTILLA_VOUCHER).
+  // const compartirPorWhatsApp = async () => {
+  //   const url = await prepararVoucher();
+  //   if (!url) return;
+  //   const absoluta = apiAbsUrl(url);
+  //   const mensaje = PLANTILLA_VOUCHER.replace("{nombre}", titular?.nombre ?? "")
+  //     .replace("{tour}", salida.tour)
+  //     .replace("{fecha}", salida.fecha ? formatDate(salida.fecha) : "")
+  //     .replace("{ref_corta}", refCorta ?? reserva?.ref_corta ?? "");
+  //   window.open(
+  //     `https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`${mensaje}\n${absoluta}`)}`,
+  //     "_blank",
+  //     "noopener,noreferrer",
+  //   );
+  // };
 
   if (consultaReserva.isPending) {
     return (
@@ -205,7 +273,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
   return (
     <PublicShell
       titulo="¡Reserva confirmada!"
-      subtitulo="Aquí tienes tu voucher. Guárdalo en tu teléfono o envíatelo por WhatsApp."
+      subtitulo="Aquí tienes tu voucher. Guárdalo en tu teléfono para el día de la salida."
       nombreTour={salida.tour !== "Tu tour" ? salida.tour : nombreTour}
       refCorta={refCorta ?? reserva?.ref_corta}
     >
@@ -382,20 +450,35 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
           <h2 className="text-base font-bold text-foreground">Tu voucher</h2>
 
           {estadoVoucher === "generando" ? (
-            <p
-              role="status"
-              aria-live="polite"
-              className="text-sm leading-relaxed text-muted-foreground"
-            >
-              Estamos generando tu voucher. Esto toma sólo unos segundos.
-            </p>
+            <div role="status" aria-live="polite" className="flex flex-col gap-2">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Estamos generando tu voucher. Te avisamos aquí mismo en cuanto esté listo: no hace
+                falta recargar la página.
+              </p>
+              <Progress value={progresoVoucher} aria-label="Progreso de generación del voucher" />
+              <p className="text-xs font-medium text-muted-foreground">
+                {`Generando… ${progresoVoucher}%`}
+              </p>
+            </div>
           ) : null}
 
           {estadoVoucher === "error" ? (
             <Banner variante="aviso" titulo="Aún no está listo" mensaje={errorVoucher} />
           ) : null}
 
-          {estadoVoucher === "por_correo" ? (
+          {estadoVoucher === "listo" ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="flex items-start gap-2 rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-sm font-semibold text-foreground"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+              <span>¡Tu voucher está listo! Toca el botón para descargarlo.</span>
+            </p>
+          ) : null}
+
+          {/* [2026-12] Estado de envío por correo desactivado junto al botón. */}
+          {/* {estadoVoucher === "por_correo" ? (
             <p
               role="status"
               aria-live="polite"
@@ -404,7 +487,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
               <span>{`Te enviamos el voucher a ${correoTitular || "tu correo"}.`}</span>
             </p>
-          ) : null}
+          ) : null} */}
 
           <button
             type="button"
@@ -421,6 +504,9 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
             En el celular el archivo se abre con el visor del sistema para que puedas guardarlo.
           </p>
 
+          {/* [2026-12] Envío por WhatsApp/correo desactivado por ahora
+              (decisión de la agencia). Se reactiva devolviendo estos botones
+              y la función `compartirPorWhatsApp` de arriba.
           <button
             type="button"
             onClick={() => void compartirPorWhatsApp()}
@@ -439,6 +525,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
             <Mail className="h-4 w-4" aria-hidden="true" />
             <span>Recibir por correo</span>
           </button>
+          */}
         </section>
 
         {/* Cambios ------------------------------------------------------ */}
@@ -449,7 +536,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
             contigo.
           </p>
           <BotonWhatsApp
-            telefono={MARCA.whatsapp}
+            telefono={whatsapp}
             mensaje={`Hola, necesito un cambio en mi reserva${(refCorta ?? reserva?.ref_corta) ? ` ${refCorta ?? reserva?.ref_corta}` : ""}.`}
             etiqueta="Escríbenos por WhatsApp"
             className="w-full"

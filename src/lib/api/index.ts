@@ -850,6 +850,12 @@ const API_ORIGIN = BASE_URL.replace(/\/api\/v\d+\/?$/, "");
 /** URL del WebSocket de notificaciones (`ws(s)://host/ws`). */
 export const WS_URL = `${API_ORIGIN.replace(/^http/, "ws")}/ws`;
 
+/**
+ * URL del WebSocket del voucher público (`ws(s)://host/api/v1/ws/vouchers`):
+ * el backend avisa `voucher.listo` cuando el PDF termina de generarse.
+ */
+export const WS_VOUCHER_URL = `${BASE_URL.replace(/^http/, "ws")}/ws/vouchers`;
+
 /** Access token vigente para autenticar el handshake del WebSocket. */
 export async function tokenAcceso(forzarRefresh = false): Promise<string | null> {
   if (forzarRefresh || !accessToken) await refrescarSesion();
