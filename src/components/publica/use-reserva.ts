@@ -282,6 +282,17 @@ export function useReserva(token: string): UseReserva {
         // Nunca se pierde lo escrito: el lote vuelve a la cola (Spec UX-19).
         colaRef.current = { ...lote, ...colaRef.current };
 
+        if (
+          esApiError(error) &&
+          (error.codigo === "RESERVA_EXPIRADA" || error.codigo === "RESERVA_CERRADA")
+        ) {
+          // El enlace sigue vivo, pero la reserva venció: recargar deja que la
+          // pantalla muestre el cierre en vez de un error de guardado.
+          await refetch();
+          setEstadoGuardado("error");
+          return false;
+        }
+
         if (esApiError(error) && error.codigo === "VERSION_DESACTUALIZADA") {
           if (conflictosRef.current < 2) {
             conflictosRef.current += 1;

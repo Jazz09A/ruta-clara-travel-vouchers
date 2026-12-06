@@ -106,7 +106,11 @@ function CrearEnlace() {
       });
 
       const enlace = `${window.location.origin}${resp.enlace}`;
-      const whatsapp_url = `https://wa.me/${MARCA.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
+      const whatsappAgencia =
+        configuracion?.config.whatsapp_agencia?.trim() ||
+        configuracion?.config.agencia_whatsapp ||
+        MARCA.whatsapp;
+      const whatsapp_url = `https://wa.me/${whatsappAgencia.replace(/\D/g, "")}?text=${encodeURIComponent(
         `Hola, te compartimos el enlace para tu reserva: ${enlace}`,
       )}`;
 

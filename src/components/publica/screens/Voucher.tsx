@@ -15,6 +15,7 @@ import {
 
 import { api, apiAbsUrl } from "@/lib/api";
 import type {
+  Configuracion,
   FechaTour,
   Formulario,
   PuntoAbordaje,
@@ -64,6 +65,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
     tour?: Tour | undefined;
     fecha?: FechaTour | undefined;
     formulario?: Formulario | undefined;
+    config?: Configuracion | undefined;
   }>({
     queryKey: ["reserva", token],
     queryFn: () => api.publica.reserva(token),
@@ -86,6 +88,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
     };
   }, [consultaReserva.data]);
   const saldoUsd = consultaResumen.data?.saldo_usd ?? reserva?.saldo_usd ?? "0.00";
+  const whatsapp = consultaReserva.data?.config?.agencia_whatsapp ?? MARCA.whatsapp;
 
   const [estadoVoucher, setEstadoVoucher] = useState<EstadoVoucher>("inactivo");
   const [urlVoucher, setUrlVoucher] = useState("");
@@ -184,7 +187,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
       .replace("{fecha}", salida.fecha ? formatDate(salida.fecha) : "")
       .replace("{ref_corta}", refCorta ?? reserva?.ref_corta ?? "");
     window.open(
-      `https://wa.me/${MARCA.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`${mensaje}\n${absoluta}`)}`,
+      `https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`${mensaje}\n${absoluta}`)}`,
       "_blank",
       "noopener,noreferrer",
     );
@@ -449,7 +452,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
             contigo.
           </p>
           <BotonWhatsApp
-            telefono={MARCA.whatsapp}
+            telefono={whatsapp}
             mensaje={`Hola, necesito un cambio en mi reserva${(refCorta ?? reserva?.ref_corta) ? ` ${refCorta ?? reserva?.ref_corta}` : ""}.`}
             etiqueta="Escríbenos por WhatsApp"
             className="w-full"

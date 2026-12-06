@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, CreditCard, UtensilsCrossed } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -8,13 +8,14 @@ import { BotonCargar } from "@/components/admin/BotonCargar";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { esApiError } from "@/lib/domain/api";
 import type { Configuracion } from "@/lib/domain/types";
 
 export const Route = createFileRoute("/admin/configuracion/general")({
   head: () => ({
     meta: [
       { title: "Configuración general · Panel" },
-      { name: "description", content: "Ajustes de hold, abono y retención." },
+      { name: "description", content: "Ajustes de tiempos de reserva, enlaces y WhatsApp." },
     ],
   }),
   component: ConfiguracionGeneral,
@@ -22,6 +23,13 @@ export const Route = createFileRoute("/admin/configuracion/general")({
 
 function ConfiguracionGeneral() {
   const [guardando, setGuardando] = useState(false);
+  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [form, setForm] = useState({
+    minutos_inactividad: "30",
+    hold_horas: "24",
+    enlace_vigencia_horas: "72",
+    agencia_whatsapp: "",
+  });
   const queryClient = useQueryClient();
 
   const { data: datos } = useQuery({
@@ -29,6 +37,18 @@ function ConfiguracionGeneral() {
     queryFn: () => api.admin.configuracion(),
   });
   const config = datos?.config;
+
+  useEffect(() => {
+    if (!config) return;
+    setForm({
+      minutos_inactividad: String(config.minutos_inactividad ?? 30),
+      hold_horas: String(config.hold_horas ?? 24),
+      enlace_vigencia_horas: String(
+        config.enlace_vigencia_horas ?? config.enlace_vigencia_h ?? 72,
+      ),
+      agencia_whatsapp: config.whatsapp_agencia?.trim() || config.agencia_whatsapp || "",
+    });
+  }, [config]);
 
   // Banderas globales del formulario: se guardan de inmediato, sin botón aparte.
   const guardarPreferencia = useMutation({
@@ -47,13 +67,61 @@ function ConfiguracionGeneral() {
 
   const handleGuardar = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrores({});
+
+    const minutos = Number.parseInt(form.minutos_inactividad, 10);
+    const hold = Number.parseInt(form.hold_horas, 10);
+    const enlace = Number.parseInt(form.enlace_vigencia_horas, 10);
+    const whatsapp = form.agencia_whatsapp.trim();
+    const nuevosErrores: Record<string, string> = {};
+
+    if (!Number.isInteger(minutos) || minutos < 5 || minutos > 1440) {
+      nuevosErrores["minutos_inactividad"] = "Usa un número entero entre 5 y 1440 minutos.";
+    }
+    if (!Number.isInteger(hold) || hold < 1 || hold > 72) {
+      nuevosErrores["hold_horas"] = "Usa un número entero entre 1 y 72 horas.";
+    }
+    if (!Number.isInteger(enlace) || enlace < 2 || enlace > 720) {
+      nuevosErrores["enlace_vigencia_horas"] = "Usa un número entero entre 2 y 720 horas.";
+    } else if (Number.isInteger(hold) && enlace <= hold) {
+      nuevosErrores["enlace_vigencia_horas"] =
+        "La vigencia del enlace debe ser mayor que el hold de la reserva.";
+    } else if (Number.isInteger(minutos) && enlace * 60 <= minutos) {
+      nuevosErrores["enlace_vigencia_horas"] =
+        "La vigencia del enlace debe ser mayor que el tiempo para completar el formulario.";
+    }
+    if (!/^\+?\d{8,15}$/.test(whatsapp.replace(/[\s()\-]/g, ""))) {
+      nuevosErrores["agencia_whatsapp"] =
+        "Incluye el código de país y un número válido, por ejemplo +58 414 1234567.";
+    }
+
+    if (Object.keys(nuevosErrores).length > 0) {
+      setErrores(nuevosErrores);
+      toast.error("Revisa los campos marcados");
+      return;
+    }
+
     setGuardando(true);
     try {
-      // TODO: Integrar con la API real
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await api.admin.guardarConfiguracion({
+        minutos_inactividad: minutos,
+        hold_horas: hold,
+        enlace_vigencia_horas: enlace,
+        agencia_whatsapp: whatsapp,
+      });
       toast.success("Configuración guardada");
+      await queryClient.invalidateQueries({ queryKey: ["configuracion"] });
     } catch (error) {
-      toast.error("No pudimos guardar la configuración");
+      if (esApiError(error) && error.detalles?.length) {
+        const porCampo: Record<string, string> = {};
+        for (const detalle of error.detalles) {
+          if (detalle.campo && detalle.mensaje) porCampo[detalle.campo] = detalle.mensaje;
+        }
+        setErrores(porCampo);
+        toast.error(error.detalles[0]?.mensaje ?? "Revisa los campos marcados");
+      } else {
+        toast.error("No pudimos guardar la configuración");
+      }
     } finally {
       setGuardando(false);
     }
@@ -139,18 +207,34 @@ function ConfiguracionGeneral() {
             Configuración general
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Ajustes de tiempo de reserva, pagos y retenciones
+            Ajustes de tiempo de reserva, enlaces y contacto
           </p>
 
           <form onSubmit={handleGuardar} className="mt-6 space-y-4">
             <Campo
+              id="agencia_whatsapp"
+              label="WhatsApp de la agencia"
+              type="text"
+              value={form.agencia_whatsapp}
+              onChange={(e) => setForm((f) => ({ ...f, agencia_whatsapp: e.target.value }))}
+              ayuda="Número que verán los clientes en los enlaces, incluida la pantalla de reserva expirada. Incluye el código de país."
+              placeholder="+58 414 1234567"
+              inputMode="tel"
+              autoComplete="tel"
+              error={errores["agencia_whatsapp"]}
+              required
+            />
+
+            <Campo
               id="minutos_inactividad"
               label="Tiempo de hold al iniciar el registro (minutos)"
               type="number"
-              defaultValue={config ? String(config.minutos_inactividad ?? 30) : "30"}
+              value={form.minutos_inactividad}
+              onChange={(e) => setForm((f) => ({ ...f, minutos_inactividad: e.target.value }))}
               ayuda="Tiempo que el cupo queda reservado desde que el cliente inicia el registro, mientras llena el formulario. Cada paso guardado lo renueva."
               min="5"
-              max="240"
+              max="1440"
+              error={errores["minutos_inactividad"]}
               required
             />
 
@@ -158,10 +242,27 @@ function ConfiguracionGeneral() {
               id="hold_horas"
               label="Tiempo de hold tras confirmar la reserva (horas)"
               type="number"
-              defaultValue={config ? String(config.hold_horas ?? 24) : "24"}
+              value={form.hold_horas}
+              onChange={(e) => setForm((f) => ({ ...f, hold_horas: e.target.value }))}
               ayuda="Cuando el cliente confirma el resumen se da más tiempo: el cupo queda reservado estas horas a la espera del pago."
               min="1"
               max="72"
+              error={errores["hold_horas"]}
+              required
+            />
+
+            <Campo
+              id="enlace_vigencia_horas"
+              label="Vigencia del enlace del cliente (horas)"
+              type="number"
+              value={form.enlace_vigencia_horas}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, enlace_vigencia_horas: e.target.value }))
+              }
+              ayuda="Debe ser mayor que el hold. El enlace sigue funcionando después de que la reserva expira para que el cliente vea el estado y pueda contactarte."
+              min="2"
+              max="720"
+              error={errores["enlace_vigencia_horas"]}
               required
             />
 

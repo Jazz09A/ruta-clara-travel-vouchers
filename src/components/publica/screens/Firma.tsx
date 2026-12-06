@@ -280,7 +280,7 @@ export function Firma({
             Podemos tomar tu firma por otro medio. Escríbenos y lo resolvemos contigo.
           </p>
           <BotonWhatsApp
-            telefono={MARCA.whatsapp}
+            telefono={consulta.data?.config?.agencia_whatsapp ?? MARCA.whatsapp}
             mensaje={`Hola, no puedo firmar en pantalla. Necesito ayuda con mi reserva${refCorta ? ` ${refCorta}` : ""}.`}
             etiqueta="Contactar a la agencia"
             className="w-full"
