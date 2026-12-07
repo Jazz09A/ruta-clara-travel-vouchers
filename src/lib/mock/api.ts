@@ -1150,13 +1150,33 @@ const publica: ApiSurface["publica"] = {
     if (fotoTitular !== undefined) titular.documento_imagen_id = fotoTitular;
 
     // Si el correo cambia respecto al verificado, la verificación se pierde
-    // (misma regla que el backend).
-    if ((r.correo_verificado ?? "").trim().toLowerCase() !== datos.correo.trim().toLowerCase()) {
+    // — salvo que ese correo ya se haya verificado antes con el mismo
+    // documento en otra reserva (misma regla que el backend).
+    const correoTitular = datos.correo.trim().toLowerCase();
+    if ((r.correo_verificado ?? "").trim().toLowerCase() !== correoTitular) {
       r.correo_verificado = null;
+      const heredada = db().reservas.some(
+        (otra) =>
+          otra.id !== r.id &&
+          (otra.correo_verificado ?? "").trim().toLowerCase() === correoTitular &&
+          otra.pasajeros.some(
+            (p) =>
+              p.es_titular &&
+              p.tipo_doc === datos.tipo_doc &&
+              p.documento === documento &&
+              ((p as Pasajero & { correo?: string }).correo ?? "").trim().toLowerCase() ===
+                correoTitular,
+          ),
+      );
+      if (correoTitular && heredada) r.correo_verificado = correoTitular;
     }
 
     tocar(r);
-    return { version: r.version, documento_imagen_id: titular.documento_imagen_id ?? null };
+    return {
+      version: r.version,
+      documento_imagen_id: titular.documento_imagen_id ?? null,
+      correo_verificado: r.correo_verificado ?? null,
+    };
   },
 
   async datosPorDocumento(token, body) {

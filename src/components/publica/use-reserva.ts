@@ -226,6 +226,12 @@ export function useReserva(token: string): UseReserva {
                   ...prev,
                   reserva: {
                     ...prev.reserva,
+                    // El servidor puede heredar la verificación OTP de una
+                    // reserva anterior (mismo documento+correo): hay que
+                    // reflejarla aquí o el cliente pediría el código de nuevo.
+                    ...(respuesta.correo_verificado !== undefined
+                      ? { correo_verificado: respuesta.correo_verificado }
+                      : {}),
                     pasajeros: prev.reserva.pasajeros.map((p) =>
                       p.es_titular
                         ? {

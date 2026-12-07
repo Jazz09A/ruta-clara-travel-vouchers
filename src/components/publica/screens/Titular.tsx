@@ -23,7 +23,7 @@ import {
 import { MAX_FOTO_DOCUMENTO_MB, prepararFotoDocumento } from "@/lib/imagen";
 
 import { BirthDateInput, Campo, PhoneInput, UploadArchivo, VerificacionCorreo } from "../ui";
-import type { ContextoReserva } from "../use-reserva";
+import type { ContextoReserva, DatosReserva } from "../use-reserva";
 
 export interface TitularProps {
   reserva: ContextoReserva;
@@ -163,6 +163,14 @@ export function Titular({
     const correo = (titularInicial?.correo ?? "").trim().toLowerCase();
     return verificado !== "" && verificado === correo;
   });
+
+  // Tras cada guardado el servidor puede marcar el correo como verificado sin
+  // OTP (heredado de una reserva anterior con el mismo documento): sincronizar.
+  useEffect(() => {
+    const verificado = (reserva.correo_verificado ?? "").trim().toLowerCase();
+    const correo = formulario.correo.trim().toLowerCase();
+    if (verificado !== "" && verificado === correo) setCorreoVerificado(true);
+  }, [reserva.correo_verificado, formulario.correo]);
 
   /**
    * Desplaza la vista (con animación suave) a los campos con error y enfoca el
@@ -415,11 +423,6 @@ export function Titular({
       nuevosErrores.documento_imagen = "Sube la foto del documento de identidad";
     }
 
-    // El correo debe estar verificado por OTP antes de avanzar.
-    if (formulario.correo.trim() && !correoVerificado) {
-      nuevosErrores.correo = "Verifica tu correo electrónico para continuar";
-    }
-
     setErrores(nuevosErrores);
     setTocados(
       Object.keys(ESTADO_VACIO).reduce(
@@ -453,10 +456,28 @@ export function Titular({
       return;
     }
 
-    setAnuncio("");
     // Se espera el guardado (incluida la foto) antes de completar el paso:
     // si no, el servidor rechazaría el paso por falta de la foto.
     await Promise.resolve(guardarBorrador());
+
+    // La verificación del correo se evalúa DESPUÉS del guardado: el servidor
+    // pudo heredarla de una reserva anterior (mismo documento+correo) y sin
+    // datos frescos bloquearíamos al cliente sin razón.
+    const fresca = queryClient.getQueryData<DatosReserva>(["reserva", token])?.reserva;
+    const verificadoServidor = (fresca?.correo_verificado ?? "").trim().toLowerCase();
+    const correoActual = formulario.correo.trim().toLowerCase();
+    const yaVerificado =
+      correoVerificado || (verificadoServidor !== "" && verificadoServidor === correoActual);
+
+    if (correoActual && !yaVerificado) {
+      const mensaje = "Verifica tu correo electrónico para continuar";
+      setErrores((previos) => ({ ...previos, correo: mensaje }));
+      setAnuncio(`Hay 1 campo por corregir: ${ETIQUETA_CAMPO.correo}: ${mensaje}`);
+      desplazarAErrores(["correo"]);
+      return;
+    }
+
+    setAnuncio("");
     onContinuar();
   };
 

@@ -30,7 +30,10 @@ const TITULAR = {
   doc: "20345678",
   año: "1990",
   tel: "4121234567",
-  correo: "maria.e2e@test.ve",
+  // Único por corrida: si el correo ya se verificó antes con el mismo
+  // documento, el servidor hereda la verificación y el paso de OTP no se
+  // muestra en la UI (es el comportamiento correcto en producción).
+  correo: `maria.e2e.${Date.now()}@test.ve`,
 };
 const ACOMPANANTE = { nombre: "Pedro Niño Test", doc: "80123456", año: "2018", tel: "4141234567" };
 /** Menor de 5 años: viaja gratis (sin costo, en piernas de su representante). */

@@ -190,7 +190,11 @@ export interface ApiPublica {
     token: string,
     datos: DatosTitular,
     version: number,
-  ): Promise<{ version: number; documento_imagen_id?: string | null }>;
+  ): Promise<{
+    version: number;
+    documento_imagen_id?: string | null;
+    correo_verificado?: string | null;
+  }>;
   /**
    * Autocompletado del titular por documento: busca pasajeros de cualquier
    * reserva anterior y devuelve los datos que el formulario puede rellenar
