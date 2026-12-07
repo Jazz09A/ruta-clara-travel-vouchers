@@ -40,7 +40,7 @@ import type { ContextoReserva } from "../use-reserva";
  * el cliente nunca tiene que recargar la página.
  */
 
-type EstadoVoucher = "inactivo" | "preparando" | "generando" | "listo" | "error" | "por_correo";
+type EstadoVoucher = "inactivo" | "preparando" | "generando" | "listo" | "error";
 
 /**
  * Consultas de respaldo mientras el WebSocket no haya avisado (3 s por
@@ -52,13 +52,6 @@ const MAX_INTENTOS_VOUCHER = 40;
 function progresoDeIntento(intento: number): number {
   return Math.min(95, Math.round(100 * (1 - Math.exp(-intento / 12))));
 }
-
-// [2026-12] Envío del voucher por WhatsApp/correo desactivado por ahora
-// (decisión de la agencia). Se reactiva devolviendo el botón, su función y
-// la plantilla de abajo.
-// /** Texto de la plantilla de WhatsApp de la agencia. */
-// const PLANTILLA_VOUCHER =
-//   "¡Hola {nombre}! Te enviamos tu voucher de {tour} (salida {fecha}). Referencia {ref_corta}. Muéstralo en el punto de abordaje.";
 
 export interface VoucherProps {
   token: string;
@@ -115,8 +108,8 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
   const salida = resolverSalida(reserva);
   const puntosDelVoucher = useMemo(() => mapaPuntos(reserva), [reserva]);
   const titular = reserva?.pasajeros.find((pasajero) => pasajero.es_titular) ?? null;
-  // [2026-12] Desactivado junto al envío por correo (ver PLANTILLA_VOUCHER).
-  // const correoTitular = titular?.correo ?? "";
+  // El voucher se envía al correo verificado por OTP del titular.
+  const correoVoucher = reserva?.correo_verificado ?? titular?.correo ?? "";
 
   // Generación del voucher (Spec §5, P-13): el estado cambia **solo**
   // cuando termina — sin recargar. El WebSocket de abajo avisa al instante
@@ -241,22 +234,6 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
     // Descarga directa: el navegador abre el visor del sistema (iOS) o el PDF.
     window.location.assign(apiAbsUrl(url));
   };
-
-  // [2026-12] Envío por WhatsApp desactivado por ahora (ver PLANTILLA_VOUCHER).
-  // const compartirPorWhatsApp = async () => {
-  //   const url = await prepararVoucher();
-  //   if (!url) return;
-  //   const absoluta = apiAbsUrl(url);
-  //   const mensaje = PLANTILLA_VOUCHER.replace("{nombre}", titular?.nombre ?? "")
-  //     .replace("{tour}", salida.tour)
-  //     .replace("{fecha}", salida.fecha ? formatDate(salida.fecha) : "")
-  //     .replace("{ref_corta}", refCorta ?? reserva?.ref_corta ?? "");
-  //   window.open(
-  //     `https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`${mensaje}\n${absoluta}`)}`,
-  //     "_blank",
-  //     "noopener,noreferrer",
-  //   );
-  // };
 
   if (consultaReserva.isPending) {
     return (
@@ -477,17 +454,11 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
             </p>
           ) : null}
 
-          {/* [2026-12] Estado de envío por correo desactivado junto al botón. */}
-          {/* {estadoVoucher === "por_correo" ? (
-            <p
-              role="status"
-              aria-live="polite"
-              className="flex items-start gap-2 rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-sm font-semibold text-foreground"
-            >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-              <span>{`Te enviamos el voucher a ${correoTitular || "tu correo"}.`}</span>
+          {estadoVoucher === "listo" && correoVoucher ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {`También enviamos tu voucher a ${correoVoucher}.`}
             </p>
-          ) : null} */}
+          ) : null}
 
           <button
             type="button"
@@ -503,29 +474,6 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
           <p className="text-xs leading-relaxed text-muted-foreground">
             En el celular el archivo se abre con el visor del sistema para que puedas guardarlo.
           </p>
-
-          {/* [2026-12] Envío por WhatsApp/correo desactivado por ahora
-              (decisión de la agencia). Se reactiva devolviendo estos botones
-              y la función `compartirPorWhatsApp` de arriba.
-          <button
-            type="button"
-            onClick={() => void compartirPorWhatsApp()}
-            disabled={estadoVoucher === "preparando" || estadoVoucher === "generando"}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-input bg-card px-4 text-sm font-bold text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            <span>Enviar por WhatsApp</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setEstadoVoucher("por_correo")}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-input bg-card px-4 text-sm font-bold text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Mail className="h-4 w-4" aria-hidden="true" />
-            <span>Recibir por correo</span>
-          </button>
-          */}
         </section>
 
         {/* Cambios ------------------------------------------------------ */}

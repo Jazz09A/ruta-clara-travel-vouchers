@@ -128,7 +128,12 @@ describe("API simulada — ciclo de vida de una reserva", () => {
       estado.reserva.version,
     );
 
-    // 7. Avanza paso a paso.
+    // 7. Avanza paso a paso (el correo del titular se verifica por OTP).
+    await api.publica.solicitarOtp(token, {
+      email: DATOS_TITULAR.correo,
+      name: DATOS_TITULAR.nombre,
+    });
+    await api.publica.verificarOtp(token, { email: DATOS_TITULAR.correo, codigo: "123456" });
     let paso = await api.publica.completarPaso(token, "titular", {}, estado.reserva.version);
     expect(paso.paso_actual).toBe("acompanantes");
     paso = await api.publica.completarPaso(token, "acompanantes", {}, paso.version);
@@ -401,11 +406,16 @@ describe("API simulada — ciclo de vida de una reserva", () => {
       ),
     ).rejects.toMatchObject({ codigo: "ARCHIVO_TIPO_INVALIDO" });
 
-    // Con la foto válida el paso avanza.
+    // Con la foto válida el paso avanza (correo ya verificado por OTP).
     estado = await api.publica.reserva(token);
     await api.publica.guardarTitular(token, DATOS_TITULAR, estado.reserva.version);
     estado = await api.publica.reserva(token);
     expect(estado.reserva.pasajeros[0]?.documento_imagen_id).toBeTruthy();
+    await api.publica.solicitarOtp(token, {
+      email: DATOS_TITULAR.correo,
+      name: DATOS_TITULAR.nombre,
+    });
+    await api.publica.verificarOtp(token, { email: DATOS_TITULAR.correo, codigo: "123456" });
     await expect(
       api.publica.completarPaso(token, "titular", {}, estado.reserva.version),
     ).resolves.toMatchObject({ paso_actual: "acompanantes" });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Pencil } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ import {
 } from "@/lib/format";
 import { MAX_FOTO_DOCUMENTO_MB, prepararFotoDocumento } from "@/lib/imagen";
 
-import { BirthDateInput, Campo, PhoneInput, UploadArchivo } from "../ui";
+import { BirthDateInput, Campo, PhoneInput, UploadArchivo, VerificacionCorreo } from "../ui";
 import type { ContextoReserva } from "../use-reserva";
 
 export interface TitularProps {
@@ -124,6 +125,7 @@ export function Titular({
   errorServidor,
   guardando,
 }: TitularProps) {
+  const queryClient = useQueryClient();
   const titularInicial = reserva.pasajeros[0];
   const [formulario, setFormulario] = useState<EstadoFormulario>(() => ({
     ...ESTADO_VACIO,
@@ -131,6 +133,10 @@ export function Titular({
     tipo_doc: titularInicial?.tipo_doc ?? "V",
     documento: titularInicial?.documento ?? "",
     fecha_nacimiento: titularInicial?.fecha_nacimiento ?? "",
+    telefono: titularInicial?.telefono ?? "",
+    correo: titularInicial?.correo ?? "",
+    contacto_emergencia_nombre: titularInicial?.contacto_emergencia_nombre ?? "",
+    contacto_emergencia_telefono: titularInicial?.contacto_emergencia_telefono ?? "",
   }));
 
   // El servidor devuelve los valores sensibles enmascarados: se muestran en
@@ -147,6 +153,16 @@ export function Titular({
   const [errores, setErrores] = useState<Errores>({});
   const [tocados, setTocados] = useState<Partial<Record<keyof EstadoFormulario, boolean>>>({});
   const [anuncio, setAnuncio] = useState("");
+
+  /**
+   * El correo debe verificarse por OTP antes de avanzar. Si el servidor ya
+   * lo tiene verificado y coincide con el del titular, se respeta al recargar.
+   */
+  const [correoVerificado, setCorreoVerificado] = useState(() => {
+    const verificado = (reserva.correo_verificado ?? "").trim().toLowerCase();
+    const correo = (titularInicial?.correo ?? "").trim().toLowerCase();
+    return verificado !== "" && verificado === correo;
+  });
 
   /**
    * Desplaza la vista (con animación suave) a los campos con error y enfoca el
@@ -344,6 +360,8 @@ export function Titular({
       }
       return siguiente;
     });
+    // Cambiar el correo invalida la verificación hecha con el anterior.
+    if (campo === "correo") setCorreoVerificado(false);
     // Una vez que el campo tiene error se revalida al escribir (UX-13).
     if (errores[campo]) {
       setErrores((previos) => ({
@@ -395,6 +413,11 @@ export function Titular({
     // Política: cada pasajero viaja con la foto de su documento de identidad.
     if (!fotoSubida && !fotoPendiente) {
       nuevosErrores.documento_imagen = "Sube la foto del documento de identidad";
+    }
+
+    // El correo debe estar verificado por OTP antes de avanzar.
+    if (formulario.correo.trim() && !correoVerificado) {
+      nuevosErrores.correo = "Verifica tu correo electrónico para continuar";
     }
 
     setErrores(nuevosErrores);
@@ -652,7 +675,7 @@ export function Titular({
       <Campo
         id="titular-correo"
         etiqueta="Correo electrónico"
-        ayuda="Aquí te enviamos la confirmación y tu voucher."
+        ayuda="Aquí te enviaremos el código de verificación y tu voucher del tour."
         error={error("correo")}
         aviso={sugerenciaCorreo ? `¿Quisiste decir ${sugerenciaCorreo}?` : undefined}
         requerido
@@ -671,6 +694,28 @@ export function Titular({
           />
         )}
       </Campo>
+
+      {formulario.correo.trim() && isValidEmail(formulario.correo) && !correoVerificado ? (
+        <VerificacionCorreo
+          key={formulario.correo.trim().toLowerCase()}
+          token={token}
+          email={formulario.correo.trim().toLowerCase()}
+          name={formulario.nombre.trim() || "cliente"}
+          onVerified={() => {
+            setCorreoVerificado(true);
+            // El servidor ya marcó `correo_verificado` en la reserva:
+            // refrescar el contexto para que el estado quede persistido.
+            void queryClient.invalidateQueries({ queryKey: ["reserva", token] });
+          }}
+        />
+      ) : null}
+
+      {correoVerificado ? (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+          <CircleCheck className="h-4 w-4" aria-hidden="true" />
+          Correo verificado
+        </p>
+      ) : null}
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="text-base font-bold text-foreground">Contacto de emergencia</h2>

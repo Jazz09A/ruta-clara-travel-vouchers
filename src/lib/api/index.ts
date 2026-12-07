@@ -336,6 +336,20 @@ const publica: ApiPublica = {
       body: { tipo_doc: body.tipo_doc, documento: body.documento },
     }),
 
+  solicitarOtp: (token, body) =>
+    peticion("/public/reserva/correo/solicitar", {
+      metodo: "POST",
+      token,
+      body: { email: body.email, name: body.name },
+    }),
+
+  verificarOtp: (token, body) =>
+    peticion("/public/reserva/correo/verificar", {
+      metodo: "POST",
+      token,
+      body: { email: body.email, codigo: body.codigo },
+    }),
+
   guardarAcompanantes: (token, pasajeros: Pasajero[], version) =>
     peticion("/public/reserva/acompanantes", {
       metodo: "PUT",

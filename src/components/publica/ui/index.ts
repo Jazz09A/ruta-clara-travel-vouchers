@@ -33,3 +33,4 @@ export { ProgressSteps, type PasoBarra, type ProgressStepsProps } from "./Progre
 export { SheetBottom, type SheetBottomProps } from "./SheetBottom";
 export { Stepper, type StepperProps } from "./Stepper";
 export { UploadArchivo, type UploadArchivoProps } from "./UploadArchivo";
+export { VerificacionCorreo, type VerificacionCorreoProps } from "./VerificacionCorreo";

@@ -134,6 +134,20 @@ async function prepararHastaFirma(request: APIRequestContext): Promise<string> {
       version: await version(),
     },
   });
+  // El paso titular exige el correo verificado por OTP: en dev/staging el
+  // backend responde con `codigo_dev` (OTP_DEV_ECHO).
+  const otp = objeto(
+    await api(request, "post", "/public/reserva/correo/solicitar", {
+      token,
+      body: { email: "firma.e2e@test.ve", name: "Cliente Firma E2E" },
+    }),
+  );
+  const codigoDev = texto(otp["codigo_dev"]);
+  expect(codigoDev, "el OTP de desarrollo llegó en la respuesta").toMatch(/^\d{6}$/);
+  await api(request, "post", "/public/reserva/correo/verificar", {
+    token,
+    body: { email: "firma.e2e@test.ve", codigo: codigoDev },
+  });
   await api(request, "post", "/public/reserva/pasos/titular/completar", {
     token,
     body: { version: await version() },

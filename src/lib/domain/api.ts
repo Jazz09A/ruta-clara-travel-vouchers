@@ -209,6 +209,24 @@ export interface ApiPublica {
       contacto_emergencia_telefono: string | null;
     };
   }>;
+  /**
+   * Solicita un código OTP de 6 dígitos para verificar el correo del titular.
+   * En entornos con `OTP_DEV_ECHO=true` la respuesta incluye `codigo_dev`.
+   */
+  solicitarOtp(
+    token: string,
+    body: { email: string; name: string },
+  ): Promise<{
+    expiresAt: string;
+    cooldownSeconds: number;
+    enviado: boolean;
+    codigo_dev?: string;
+  }>;
+  /** Verifica el código OTP y marca el correo como verificado en la reserva. */
+  verificarOtp(
+    token: string,
+    body: { email: string; codigo: string },
+  ): Promise<{ verificado: boolean }>;
   guardarAcompanantes(
     token: string,
     pasajeros: Pasajero[],

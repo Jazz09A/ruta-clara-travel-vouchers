@@ -1148,6 +1148,12 @@ const publica: ApiSurface["publica"] = {
     const fotoTitular = guardarFotoDocumento(datos.documento_imagen);
     if (fotoTitular !== undefined) titular.documento_imagen_id = fotoTitular;
 
+    // Si el correo cambia respecto al verificado, la verificación se pierde
+    // (misma regla que el backend).
+    if ((r.correo_verificado ?? "").trim().toLowerCase() !== datos.correo.trim().toLowerCase()) {
+      r.correo_verificado = null;
+    }
+
     tocar(r);
     return { version: r.version, documento_imagen_id: titular.documento_imagen_id ?? null };
   },
@@ -1192,6 +1198,47 @@ const publica: ApiSurface["publica"] = {
         contacto_emergencia_telefono: (p.contacto_emergencia_telefono as string) ?? null,
       },
     };
+  },
+
+  async solicitarOtp(_token, body) {
+    const email = String(body.email ?? "")
+      .trim()
+      .toLowerCase();
+    if (!email) {
+      throw err(422, "VALIDACION", "Escribe tu correo electrónico.", {
+        detalles: [{ campo: "correo", mensaje: "Escribe tu correo electrónico." }],
+      });
+    }
+    return {
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      cooldownSeconds: 60,
+      enviado: false,
+      codigo_dev: "123456",
+    };
+  },
+
+  async verificarOtp(token, body) {
+    const email = String(body.email ?? "")
+      .trim()
+      .toLowerCase();
+    const codigo = String(body.codigo ?? "").trim();
+    if (!email || !/^\d{6}$/.test(codigo)) {
+      throw err(422, "VALIDACION", "Escribe el código de 6 dígitos.", {
+        detalles: [{ campo: "correo", mensaje: "Escribe el código de 6 dígitos." }],
+      });
+    }
+    if (codigo !== "123456") {
+      throw err(422, "OTP_INVALIDO", "El código no es correcto.", {
+        detalles: [{ campo: "correo", mensaje: "El código no es correcto." }],
+      });
+    }
+    // Como el backend: el correo queda verificado en la reserva.
+    const r = buscarReservaPorToken(token);
+    if (r) {
+      r.correo_verificado = email;
+      guardarReserva(r);
+    }
+    return { verificado: true };
   },
 
   async guardarAcompanantes(token, pasajeros, version) {
@@ -1322,6 +1369,14 @@ const publica: ApiSurface["publica"] = {
         detalles.push({
           campo: "documento_imagen",
           mensaje: "Sube la foto del documento de identidad.",
+        });
+      }
+      // El correo del titular debe estar verificado por OTP (como el backend).
+      const correoTitular = (t.correo ?? "").trim().toLowerCase();
+      if (!correoTitular || (r.correo_verificado ?? "").trim().toLowerCase() !== correoTitular) {
+        detalles.push({
+          campo: "correo",
+          mensaje: "Verifica tu correo electrónico para continuar.",
         });
       }
     }

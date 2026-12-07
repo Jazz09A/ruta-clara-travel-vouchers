@@ -115,6 +115,11 @@ async function llegarAFirma() {
     estado.reserva.version,
   );
 
+  await api.publica.solicitarOtp(token, {
+    email: DATOS_TITULAR.correo,
+    name: DATOS_TITULAR.nombre,
+  });
+  await api.publica.verificarOtp(token, { email: DATOS_TITULAR.correo, codigo: "123456" });
   let paso = await api.publica.completarPaso(token, "titular", {}, estado.reserva.version);
   paso = await api.publica.completarPaso(token, "acompanantes", {}, paso.version);
   paso = await api.publica.completarPaso(token, "preguntas", {}, paso.version);

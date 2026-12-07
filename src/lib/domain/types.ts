@@ -531,6 +531,8 @@ export interface Reserva {
   titular?: Pasajero | null;
   acompanantes?: Pasajero[];
   respuestas?: Record<string, Respuesta>;
+  /** Correo del titular verificado por OTP (null si no se verificó). */
+  correo_verificado?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -873,7 +875,19 @@ export type CodigoError =
   /** Login con credenciales válidas, pero la verificación de la sesión (`/auth/yo`) falló. */
   | "VERIFICACION_SESION"
   /** Onboarding ya completado: no se puede crear otro superadmin. */
-  | "SETUP_YA_COMPLETADO";
+  | "SETUP_YA_COMPLETADO"
+  /** El paso titular exige el correo verificado por OTP. */
+  | "CORREO_NO_VERIFICADO"
+  | "CORREO_NO_ENVIADO"
+  | "CORREO_NO_CONFIGURADO"
+  | "OTP_COOLDOWN"
+  | "OTP_LIMITE"
+  | "OTP_NO_VIGENTE"
+  | "OTP_EXPIRADO"
+  | "OTP_INVALIDO"
+  | "OTP_INTENTOS_EXCEDIDOS"
+  | "OTP_VERIFICACION_INVALIDA"
+  | "OTP_VERIFICACION_EXPIRADA";
 
 export interface DetalleError {
   campo: string;
