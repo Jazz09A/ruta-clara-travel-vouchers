@@ -40,3 +40,6 @@ blob-report/
 
 # Copias locales de node_modules
 _node_modules*/
+
+# Husky
+.husky/_
