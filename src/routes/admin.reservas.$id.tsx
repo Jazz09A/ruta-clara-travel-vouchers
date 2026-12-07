@@ -13,7 +13,6 @@ import {
   PencilLine,
   RefreshCw,
   RotateCcw,
-  Ticket,
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -31,7 +30,6 @@ import {
   DialogoRegistrarPago,
   DialogoReprogramar,
   DialogoRevelarDato,
-  LineaTiempoReserva,
   PanelFirma,
   PanelNotas,
   PanelPagosReserva,
@@ -516,8 +514,6 @@ function DetalleReserva() {
     />
   );
 
-  const panelLineaTiempo = <LineaTiempoReserva auditoria={reserva.auditoria} />;
-
   return (
     <AdminShell
       titulo="Detalle de reserva"
@@ -789,36 +785,29 @@ function DetalleReserva() {
               {panelFirma}
               {panelVoucher}
               {panelNotas}
-              {panelLineaTiempo}
             </div>
           </div>
         ) : (
           <Tabs defaultValue="resumen">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="resumen" className="min-h-11">
                 Reserva
               </TabsTrigger>
               <TabsTrigger value="pagos" className="min-h-11">
                 Pagos
               </TabsTrigger>
-              <TabsTrigger value="historial" className="min-h-11">
-                Historial
-              </TabsTrigger>
             </TabsList>
             <TabsContent value="resumen" className="flex flex-col gap-4">
               {panelCabecera}
               {panelProgreso}
               {panelPasajeros}
+              {panelNotas}
             </TabsContent>
             <TabsContent value="pagos" className="flex flex-col gap-4">
               {panelPrecio}
               {panelPagos}
               {panelFirma}
               {panelVoucher}
-            </TabsContent>
-            <TabsContent value="historial" className="flex flex-col gap-4">
-              {panelNotas}
-              {panelLineaTiempo}
             </TabsContent>
           </Tabs>
         )}
@@ -1164,13 +1153,6 @@ function DetalleReserva() {
           </span>
         </Banner>
       ) : null}
-
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>
-          El servidor es la autoridad: los importes y los estados se muestran, no se calculan.
-        </span>
-      </p>
     </AdminShell>
   );
 }
