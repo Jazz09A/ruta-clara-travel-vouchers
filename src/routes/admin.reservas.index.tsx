@@ -7,6 +7,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { SheetBottom } from "@/components/admin/SheetBottom";
 import { Campo } from "@/components/admin/Campo";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatDate, formatTime, formatCountdown } from "@/lib/format";
 import type { EstadoPago, EstadoReserva, Reserva } from "@/lib/domain/types";
@@ -135,6 +136,21 @@ function Reservas() {
             titulo="No pudimos cargar las reservas"
             descripcion="Revisa tu conexión e inténtalo de nuevo."
           />
+        ) : isPending ? (
+          <div className="space-y-3" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-3 w-56" />
+                  </div>
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : vista === "lista" ? (
           <ListaReservas reservas={reservas} />
         ) : (

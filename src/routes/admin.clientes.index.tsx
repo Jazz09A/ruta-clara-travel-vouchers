@@ -5,6 +5,7 @@ import { Search, Users, Phone, Mail, Download } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 
@@ -88,7 +89,22 @@ function Clientes() {
             titulo="No pudimos cargar los clientes"
             descripcion="Revisa tu conexión e inténtalo de nuevo."
           />
-        ) : clientes.length === 0 && !isPending ? (
+        ) : isPending ? (
+          <div className="space-y-3" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-3 w-44" />
+                    <Skeleton className="h-3 w-52" />
+                  </div>
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : clientes.length === 0 ? (
           <EmptyState
             titulo="No hay clientes"
             descripcion={

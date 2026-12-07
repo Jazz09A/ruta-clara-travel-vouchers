@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Calendar, Users, AlertTriangle, Filter } from "lucide-react";
+import { Calendar, Users, AlertTriangle, Filter, Search, ChevronDown } from "lucide-react";
 import { BadgeEstado } from "@/components/admin/BadgeEstado";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { SheetBottom } from "@/components/admin/SheetBottom";
 import { Campo } from "@/components/admin/Campo";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatDate, formatTime } from "@/lib/format";
 import { MARCA } from "@/lib/brand";
@@ -54,6 +55,8 @@ function Salidas() {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [tourSeleccionado, setTourSeleccionado] = useState("");
   const [estadoSeleccionado, setEstadoSeleccionado] = useState("");
+  const [busqueda, setBusqueda] = useState("");
+  const [pasadasAbiertas, setPasadasAbiertas] = useState(false);
 
   const { data: tours } = useQuery({
     queryKey: ["admin", "tours"],
@@ -70,11 +73,27 @@ function Salidas() {
 
   const salidasFiltradas = useMemo<Salida[]>(() => {
     const items = (salidas ?? []) as Salida[];
-    return items.filter((s) => !estadoSeleccionado || s.estado === estadoSeleccionado);
-  }, [salidas, estadoSeleccionado]);
+    const q = busqueda.trim().toLowerCase();
+    return items.filter(
+      (s) =>
+        (!estadoSeleccionado || s.estado === estadoSeleccionado) &&
+        (!q || s.tour.toLowerCase().includes(q)),
+    );
+  }, [salidas, estadoSeleccionado, busqueda]);
+
+  // Las salidas con fecha pasada no ensucian la vista principal: van aparte.
+  const hoy = new Date().toISOString().slice(0, 10);
+  const { activas, pasadas } = useMemo(() => {
+    const activas: Salida[] = [];
+    const pasadas: Salida[] = [];
+    for (const s of salidasFiltradas) {
+      (s.fecha < hoy ? pasadas : activas).push(s);
+    }
+    return { activas, pasadas };
+  }, [salidasFiltradas, hoy]);
 
   // Agrupar por mes para vista lista
-  const porMes = salidasFiltradas.reduce(
+  const porMes = activas.reduce(
     (acc, salida) => {
       const mesIdx = Number(salida.fecha.slice(5, 7)) - 1;
       const mes = MESES[mesIdx] ?? salida.fecha.slice(0, 7);
@@ -88,6 +107,17 @@ function Salidas() {
   const estados = useMemo(
     () => [...new Set(salidasFiltradas.map((s) => s.estado))],
     [salidasFiltradas],
+  );
+
+  const porMesPasadas = pasadas.reduce(
+    (acc, salida) => {
+      const mesIdx = Number(salida.fecha.slice(5, 7)) - 1;
+      const mes = MESES[mesIdx] ?? salida.fecha.slice(0, 7);
+      if (!acc[mes]) acc[mes] = [];
+      acc[mes].push(salida);
+      return acc;
+    },
+    {} as Record<string, Salida[]>,
   );
 
   return (
@@ -127,8 +157,41 @@ function Salidas() {
           </button>
         </div>
 
+        {/* Barra de búsqueda */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Buscar por nombre de tour..."
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </div>
+
         {isPending ? (
-          <p className="text-sm text-muted-foreground">Cargando salidas…</p>
+          <div className="space-y-6" aria-hidden="true">
+            {["Enero", "Febrero"].map((mes) => (
+              <div key={mes}>
+                <Skeleton className="mb-3 h-6 w-20" />
+                <div className="space-y-3">
+                  {Array.from({ length: 2 }, (_, i) => (
+                    <div key={i} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-4 w-28" />
+                          <Skeleton className="h-4 w-44" />
+                          <Skeleton className="h-3 w-32" />
+                        </div>
+                        <Skeleton className="h-6 w-16 rounded-full" />
+                      </div>
+                      <Skeleton className="mt-3 h-2 w-full rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : isError ? (
           <EmptyState
             titulo="No pudimos cargar las salidas"
@@ -137,7 +200,35 @@ function Salidas() {
         ) : vista === "lista" ? (
           <ListaSalidas porMes={porMes} />
         ) : (
-          <CalendarioSalidas salidas={salidasFiltradas} />
+          <CalendarioSalidas salidas={activas} />
+        )}
+
+        {/* Salidas ya pasadas: apartadas para consulta histórica */}
+        {!isPending && !isError && pasadas.length > 0 && (
+          <div className="rounded-2xl border border-border bg-card">
+            <button
+              onClick={() => setPasadasAbiertas((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+              aria-expanded={pasadasAbiertas}
+            >
+              <span className="text-sm font-semibold text-foreground">
+                Salidas pasadas ({pasadas.length})
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 text-muted-foreground transition-transform ${pasadasAbiertas ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+            {pasadasAbiertas && (
+              <div className="border-t border-border px-4 py-4">
+                {vista === "lista" ? (
+                  <ListaSalidas porMes={porMesPasadas} />
+                ) : (
+                  <CalendarioSalidas salidas={pasadas} />
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Panel de filtros */}

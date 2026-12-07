@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Filter, Map as MapIcon, Plus, Search, X } from "lucide-react";
+import { ChevronDown, Copy, Filter, Map as MapIcon, Plus, Search, X } from "lucide-react";
 
 import { DialogoActivar } from "@/components/admin/tours/dialogo-activar";
 import { useRequisitosTour } from "@/components/admin/tours/use-requisitos";
@@ -17,6 +17,7 @@ import { useIrA } from "@/components/admin/ui/navegacion";
 import { usePermisoAdmin, SinPermiso } from "@/components/admin/ui/permisos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -137,6 +138,31 @@ function CatalogoTours() {
       .filter((tour) => (texto === "" ? true : tour.nombre.toLowerCase().includes(texto)))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   }, [tours, estado, tipo, busqueda]);
+
+  // Tours que ya cumplieron todas sus salidas: se apartan en su propia sección.
+  const nombresPasados = React.useMemo(() => {
+    const hoy = new Date().toISOString().slice(0, 10);
+    const stats = new Map<string, { total: number; futuras: number }>();
+    for (const salida of salidas ?? []) {
+      const s = stats.get(salida.tour) ?? { total: 0, futuras: 0 };
+      s.total += 1;
+      if (salida.fecha >= hoy) s.futuras += 1;
+      stats.set(salida.tour, s);
+    }
+    const nombres = new Set<string>();
+    for (const [nombre, s] of stats) {
+      if (s.total > 0 && s.futuras === 0) nombres.add(nombre);
+    }
+    return nombres;
+  }, [salidas]);
+
+  const { vigentes, pasados } = React.useMemo(
+    () => ({
+      vigentes: filtrados.filter((tour) => !nombresPasados.has(tour.nombre)),
+      pasados: filtrados.filter((tour) => nombresPasados.has(tour.nombre)),
+    }),
+    [filtrados, nombresPasados],
+  );
 
   const filtrosActivos = [estado, tipo, busqueda.trim()].filter((valor) => valor !== "").length;
 
@@ -399,8 +425,18 @@ function CatalogoTours() {
           <EstadoError error={error} onReintentar={() => void refetch()} />
         ) : isPending ? (
           <div className="space-y-2" aria-hidden="true">
-            <div className="h-24 animate-pulse rounded-2xl bg-muted" />
-            <div className="h-24 animate-pulse rounded-2xl bg-muted" />
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="rounded-2xl border border-border bg-card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-44" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                </div>
+                <Skeleton className="mt-3 h-3 w-36" />
+              </div>
+            ))}
           </div>
         ) : filtrados.length === 0 ? (
           <EmptyState
@@ -422,174 +458,49 @@ function CatalogoTours() {
             }
           />
         ) : (
-          <>
-            {/* Móvil: tarjetas (UX-21) */}
-            <ul className="space-y-3 lg:hidden">
-              {filtrados.map((tour) => {
-                const resumen = resumenPorTour.get(tour.nombre);
-                return (
-                  <li
-                    key={tour.id}
-                    className="rounded-2xl border border-border bg-card p-4 shadow-card"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <EnlaceAdmin
-                          to={`/admin/tours/${tour.id}`}
-                          className="text-base font-bold text-foreground underline-offset-2 hover:underline"
-                        >
-                          {tour.nombre}
-                        </EnlaceAdmin>
-                        <p className="text-xs text-muted-foreground">
-                          {ETIQUETA_TIPO_TOUR[tour.tipo]}
-                        </p>
-                      </div>
-                      <EstadoBadge estado={tour.estado} />
-                    </div>
+          <div className="space-y-6">
+            {vigentes.length === 0 ? (
+              <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
+                Todos los tours de esta vista ya cumplieron sus fechas. Revisa la sección de abajo.
+              </p>
+            ) : (
+              <ListaTours
+                items={vigentes}
+                puedeEditar={puedeEditar}
+                resumenPorTour={resumenPorTour}
+                duplicarPendiente={duplicar.isPending}
+                onDuplicar={(id) => duplicar.mutate(id)}
+                onActivar={(tour) => {
+                  setBloqueos([]);
+                  setTourActivar(tour);
+                }}
+                onArchivar={(tour) => {
+                  setBloqueos([]);
+                  setMotivo("");
+                  setTourArchivar(tour);
+                }}
+              />
+            )}
 
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {resumen && resumen.proxima
-                        ? `Próxima salida: ${formatDate(resumen.proxima)}`
-                        : "Sin salidas programadas"}
-                    </p>
-
-                    {puedeEditar ? (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => duplicar.mutate(tour.id)}
-                          disabled={duplicar.isPending}
-                          className="min-h-11"
-                        >
-                          <Copy aria-hidden="true" />
-                          Duplicar
-                        </Button>
-                        {tour.estado === "borrador" ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => {
-                              setBloqueos([]);
-                              setTourActivar(tour);
-                            }}
-                            className="min-h-11"
-                          >
-                            <MapIcon aria-hidden="true" />
-                            Activar
-                          </Button>
-                        ) : null}
-                        {tour.estado !== "archivado" ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setBloqueos([]);
-                              setMotivo("");
-                              setTourArchivar(tour);
-                            }}
-                            className="min-h-11 text-destructive"
-                          >
-                            Archivar
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-
-            {/* Escritorio: tabla real (UX-22) */}
-            <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card shadow-card lg:block">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">Tour</TableHead>
-                    <TableHead scope="col">Tipo</TableHead>
-                    <TableHead scope="col">Estado</TableHead>
-                    <TableHead scope="col">Próxima salida</TableHead>
-                    <TableHead scope="col" className="text-right">
-                      Acciones
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtrados.map((tour) => {
-                    const resumen = resumenPorTour.get(tour.nombre);
-                    return (
-                      <TableRow key={tour.id}>
-                        <TableCell>
-                          <EnlaceAdmin
-                            to={`/admin/tours/${tour.id}`}
-                            className="font-semibold text-foreground underline-offset-2 hover:underline"
-                          >
-                            {tour.nombre}
-                          </EnlaceAdmin>
-                        </TableCell>
-                        <TableCell>{ETIQUETA_TIPO_TOUR[tour.tipo]}</TableCell>
-                        <TableCell>
-                          <EstadoBadge estado={tour.estado} />
-                        </TableCell>
-                        <TableCell>
-                          {resumen && resumen.proxima ? formatDate(resumen.proxima) : "—"}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {puedeEditar ? (
-                            <div className="flex flex-wrap justify-end gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => duplicar.mutate(tour.id)}
-                                disabled={duplicar.isPending}
-                                className="min-h-11"
-                              >
-                                <Copy aria-hidden="true" />
-                                Duplicar
-                              </Button>
-                              {tour.estado === "borrador" ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  onClick={() => {
-                                    setBloqueos([]);
-                                    setTourActivar(tour);
-                                  }}
-                                  className="min-h-11"
-                                >
-                                  Activar
-                                </Button>
-                              ) : null}
-                              {tour.estado !== "archivado" ? (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => {
-                                    setBloqueos([]);
-                                    setMotivo("");
-                                    setTourArchivar(tour);
-                                  }}
-                                  className="min-h-11 text-destructive"
-                                >
-                                  Archivar
-                                </Button>
-                              ) : null}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">Solo lectura</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          </>
+            {pasados.length > 0 ? (
+              <SeccionPasados
+                tours={pasados}
+                puedeEditar={puedeEditar}
+                resumenPorTour={resumenPorTour}
+                duplicarPendiente={duplicar.isPending}
+                onDuplicar={(id) => duplicar.mutate(id)}
+                onActivar={(tour) => {
+                  setBloqueos([]);
+                  setTourActivar(tour);
+                }}
+                onArchivar={(tour) => {
+                  setBloqueos([]);
+                  setMotivo("");
+                  setTourArchivar(tour);
+                }}
+              />
+            ) : null}
+          </div>
         )}
       </div>
 
@@ -707,5 +618,209 @@ function CatalogoTours() {
         }
       />
     </ShellAdmin>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Lista de tours (tarjetas en móvil, tabla en escritorio)
+// ---------------------------------------------------------------------------
+
+interface AccionesTour {
+  puedeEditar: boolean;
+  resumenPorTour: Map<string, ResumenSalidas>;
+  duplicarPendiente: boolean;
+  onDuplicar: (id: string) => void;
+  onActivar: (tour: Tour) => void;
+  onArchivar: (tour: Tour) => void;
+}
+
+function ListaTours({ items, ...acciones }: AccionesTour & { items: Tour[] }) {
+  return (
+    <>
+      {/* Móvil: tarjetas (UX-21) */}
+      <ul className="space-y-3 lg:hidden">
+        {items.map((tour) => (
+          <TarjetaTour key={tour.id} tour={tour} {...acciones} />
+        ))}
+      </ul>
+
+      {/* Escritorio: tabla real (UX-22) */}
+      <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card shadow-card lg:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Tour</TableHead>
+              <TableHead scope="col">Tipo</TableHead>
+              <TableHead scope="col">Estado</TableHead>
+              <TableHead scope="col">Próxima salida</TableHead>
+              <TableHead scope="col" className="text-right">
+                Acciones
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((tour) => (
+              <FilaTour key={tour.id} tour={tour} {...acciones} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
+  );
+}
+
+function TarjetaTour({ tour, ...acciones }: AccionesTour & { tour: Tour }) {
+  const resumen = acciones.resumenPorTour.get(tour.nombre);
+  return (
+    <li className="rounded-2xl border border-border bg-card p-4 shadow-card">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <EnlaceAdmin
+            to={`/admin/tours/${tour.id}`}
+            className="text-base font-bold text-foreground underline-offset-2 hover:underline"
+          >
+            {tour.nombre}
+          </EnlaceAdmin>
+          <p className="text-xs text-muted-foreground">{ETIQUETA_TIPO_TOUR[tour.tipo]}</p>
+        </div>
+        <EstadoBadge estado={tour.estado} />
+      </div>
+
+      <p className="mt-2 text-xs text-muted-foreground">
+        {resumen && resumen.proxima
+          ? `Próxima salida: ${formatDate(resumen.proxima)}`
+          : "Sin salidas programadas"}
+      </p>
+
+      {acciones.puedeEditar ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => acciones.onDuplicar(tour.id)}
+            disabled={acciones.duplicarPendiente}
+            className="min-h-11"
+          >
+            <Copy aria-hidden="true" />
+            Duplicar
+          </Button>
+          {tour.estado === "borrador" ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => acciones.onActivar(tour)}
+              className="min-h-11"
+            >
+              <MapIcon aria-hidden="true" />
+              Activar
+            </Button>
+          ) : null}
+          {tour.estado !== "archivado" ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => acciones.onArchivar(tour)}
+              className="min-h-11 text-destructive"
+            >
+              Archivar
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function FilaTour({ tour, ...acciones }: AccionesTour & { tour: Tour }) {
+  const resumen = acciones.resumenPorTour.get(tour.nombre);
+  return (
+    <TableRow>
+      <TableCell>
+        <EnlaceAdmin
+          to={`/admin/tours/${tour.id}`}
+          className="font-semibold text-foreground underline-offset-2 hover:underline"
+        >
+          {tour.nombre}
+        </EnlaceAdmin>
+      </TableCell>
+      <TableCell>{ETIQUETA_TIPO_TOUR[tour.tipo]}</TableCell>
+      <TableCell>
+        <EstadoBadge estado={tour.estado} />
+      </TableCell>
+      <TableCell>{resumen && resumen.proxima ? formatDate(resumen.proxima) : "—"}</TableCell>
+      <TableCell className="text-right">
+        {acciones.puedeEditar ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => acciones.onDuplicar(tour.id)}
+              disabled={acciones.duplicarPendiente}
+              className="min-h-11"
+            >
+              <Copy aria-hidden="true" />
+              Duplicar
+            </Button>
+            {tour.estado === "borrador" ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => acciones.onActivar(tour)}
+                className="min-h-11"
+              >
+                Activar
+              </Button>
+            ) : null}
+            {tour.estado !== "archivado" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => acciones.onArchivar(tour)}
+                className="min-h-11 text-destructive"
+              >
+                Archivar
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">Solo lectura</span>
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sección aparte: tours que ya pasaron todas sus fechas
+// ---------------------------------------------------------------------------
+
+function SeccionPasados({ tours, ...acciones }: AccionesTour & { tours: Tour[] }) {
+  const [abierta, setAbierta] = React.useState(false);
+  return (
+    <section className="rounded-2xl border border-border bg-card">
+      <button
+        type="button"
+        onClick={() => setAbierta((v) => !v)}
+        aria-expanded={abierta}
+        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left"
+      >
+        <span className="text-sm font-semibold text-foreground">
+          Tours que pasaron ({tours.length})
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 text-muted-foreground transition-transform ${abierta ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+      {abierta ? (
+        <div className="border-t border-border p-4">
+          <ListaTours items={tours} {...acciones} />
+        </div>
+      ) : null}
+    </section>
   );
 }
