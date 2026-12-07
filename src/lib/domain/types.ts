@@ -756,6 +756,19 @@ export interface Auditoria {
   cadena: "ok" | "rota";
 }
 
+/** Registro de un envío de correo (OTP o voucher) para monitoreo. */
+export interface CorreoLog {
+  id: string;
+  fecha: string;
+  reserva_id: string | null;
+  plantilla: string;
+  destinatario: string;
+  asunto: string | null;
+  estado: "en_cola" | "enviado" | "rebotado" | "fallido";
+  proveedor_msg_id: string | null;
+  error: string | null;
+}
+
 export type TipoNotificacion = "pago" | "reserva" | "salida" | "sistema";
 
 export interface Notificacion {

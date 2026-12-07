@@ -6,6 +6,7 @@ import type {
   CategoriasPrecio,
   CodigoError,
   Configuracion,
+  CorreoLog,
   DashboardData,
   DetalleError,
   DocumentoPunto,
@@ -697,6 +698,14 @@ export interface ApiAdmin {
     usuario_id?: string;
     accion?: string;
   }): Promise<Auditoria[]>;
+
+  /** Logs de envíos de correo (OTP y vouchers) para monitoreo (solo SA). */
+  correos(params?: {
+    estado?: string;
+    plantilla?: string;
+    destinatario?: string;
+    reserva_id?: string;
+  }): Promise<CorreoLog[]>;
 }
 
 // ---------------------------------------------------------------------------

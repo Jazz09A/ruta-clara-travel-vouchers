@@ -36,6 +36,7 @@ import type {
   Categoria,
   CategoriasPrecio,
   Configuracion,
+  CorreoLog,
   DetalleError,
   EstadoReserva,
   Exportacion,
@@ -4168,6 +4169,57 @@ const admin: ApiSurface["admin"] = {
     if (params?.usuario_id) items = items.filter((a) => a.usuario_id === params.usuario_id);
     if (params?.accion) items = items.filter((a) => a.accion.includes(params.accion as string));
     return items;
+  },
+
+  async correos(params) {
+    // Logs de ejemplo derivados de las reservas: cada una "envió" su OTP y su
+    // voucher, igual que hace el backend real sobre `email_log`.
+    const datos = db();
+    const items: CorreoLog[] = [];
+    datos.reservas.slice(0, 25).forEach((reserva, indice) => {
+      const titular = reserva.pasajeros.find((p) => p.es_titular);
+      const correo = (titular?.correo ?? "titular@example.com").toLowerCase();
+      const base = Date.now() - indice * 3_600_000;
+      const estados: CorreoLog["estado"][] = ["enviado", "enviado", "en_cola", "fallido"];
+      const estado = estados[indice % estados.length] ?? "enviado";
+      items.push(
+        {
+          id: `correo_otp_${indice}`,
+          fecha: new Date(base - 60_000).toISOString(),
+          reserva_id: reserva.id,
+          plantilla: "otp",
+          destinatario: correo,
+          asunto: "482913 es tu código de verificación",
+          estado: "enviado",
+          proveedor_msg_id: `msg_demo_${indice}`,
+          error: null,
+        },
+        {
+          id: `correo_vou_${indice}`,
+          fecha: new Date(base).toISOString(),
+          reserva_id: reserva.id,
+          plantilla: "voucher",
+          destinatario: correo,
+          asunto: `Tu voucher ${reserva.codigo} - ${reserva.tour_nombre ?? "Tour"}`,
+          estado,
+          proveedor_msg_id: estado === "enviado" ? `msg_demo_v${indice}` : null,
+          error: estado === "fallido" ? "Resend 500 (demo)" : null,
+        },
+      );
+    });
+    items.sort((a, b) => b.fecha.localeCompare(a.fecha));
+    let filtrados = items;
+    if (params?.estado) filtrados = filtrados.filter((c) => c.estado === params.estado);
+    if (params?.plantilla) filtrados = filtrados.filter((c) => c.plantilla === params.plantilla);
+    if (params?.destinatario) {
+      const q = params.destinatario.toLowerCase();
+      filtrados = filtrados.filter(
+        (c) =>
+          c.destinatario.toLowerCase().includes(q) || (c.asunto ?? "").toLowerCase().includes(q),
+      );
+    }
+    if (params?.reserva_id) filtrados = filtrados.filter((c) => c.reserva_id === params.reserva_id);
+    return filtrados.slice(0, 200);
   },
 };
 

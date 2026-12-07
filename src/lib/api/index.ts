@@ -827,6 +827,13 @@ const admin = {
   auditoria: (params?: { entidad?: string; usuario_id?: string; accion?: string }) =>
     peticion("/adminfx/auditoria", { admin: true }, queryParams({ ...params })),
 
+  correos: (params?: {
+    estado?: string;
+    plantilla?: string;
+    destinatario?: string;
+    reserva_id?: string;
+  }) => peticion("/auditoria/correos", { admin: true }, queryParams({ ...params })),
+
   // ── vouchers (admin) ───────────────────────────────────────────────
   vouchers: async (reservaId: string) => {
     const rows = await peticion<Record<string, unknown>[]>(`/reservas/${reservaId}/vouchers`, {
