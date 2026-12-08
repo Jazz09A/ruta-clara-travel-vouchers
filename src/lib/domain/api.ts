@@ -1,5 +1,6 @@
 import type {
   ApiErrorBody,
+  AppLog,
   Auditoria,
   CampoDef,
   Categoria,
@@ -743,6 +744,16 @@ export interface ApiAdmin {
     destinatario?: string;
     reserva_id?: string;
   }): Promise<CorreoLog[]>;
+
+  /** Logs internos de errores/warnings de la API y jobs (solo SA). */
+  logs(params?: {
+    nivel?: string;
+    codigo?: string;
+    request_id?: string;
+    desde?: string;
+    hasta?: string;
+    q?: string;
+  }): Promise<AppLog[]>;
 }
 
 // ---------------------------------------------------------------------------

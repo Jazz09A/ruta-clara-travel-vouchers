@@ -784,6 +784,22 @@ export interface CorreoLog {
   error: string | null;
 }
 
+/** Log interno de error/warning de la API o jobs (solo superadmin). */
+export interface AppLog {
+  id: string;
+  fecha: string;
+  nivel: "error" | "warn";
+  status_code: number | null;
+  codigo: string | null;
+  mensaje: string;
+  stack: string | null;
+  request_id: string | null;
+  metodo: string | null;
+  ruta: string | null;
+  usuario_id: string | null;
+  ip: string | null;
+}
+
 export type TipoNotificacion = "pago" | "reserva" | "salida" | "sistema";
 
 export interface Notificacion {
