@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { Plus, Search, Filter, Clock, AlertTriangle, Calendar, Users, Cake } from "lucide-react";
 import { BadgeEstado } from "@/components/admin/BadgeEstado";
@@ -62,7 +62,7 @@ function Reservas() {
 
   const { data: tours } = useQuery({
     queryKey: ["admin", "tours"],
-    queryFn: () => api.admin.tours(),
+    queryFn: () => api.admin.tours({ limite: 200 }),
     staleTime: 60_000,
   });
 
@@ -72,35 +72,36 @@ function Reservas() {
     enabled: Boolean(tourSeleccionado),
   });
 
-  const { data, isPending, isError } = useQuery({
-    queryKey: [
-      "admin",
-      "reservas",
-      busquedaDebounced,
-      estadoSeleccionado,
-      pagoSeleccionado,
-      tourSeleccionado,
-      fechaSeleccionada,
-      porExpirar,
-      requiereAccion,
-    ],
-    queryFn: () =>
-      api.admin.reservas({
-        busqueda: busquedaDebounced || undefined,
-        estado: estadoSeleccionado || undefined,
-        estado_pago: pagoSeleccionado || undefined,
-        tour_id: tourSeleccionado || undefined,
-        fecha_tour_id: fechaSeleccionada || undefined,
-        por_expirar: porExpirar || undefined,
-        requiere_accion: requiereAccion || undefined,
-        limite: 100,
-      }),
-  });
+  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: [
+        "admin",
+        "reservas",
+        busquedaDebounced,
+        estadoSeleccionado,
+        pagoSeleccionado,
+        tourSeleccionado,
+        fechaSeleccionada,
+        porExpirar,
+        requiereAccion,
+      ],
+      queryFn: ({ pageParam }) =>
+        api.admin.reservas({
+          busqueda: busquedaDebounced || undefined,
+          estado: estadoSeleccionado || undefined,
+          estado_pago: pagoSeleccionado || undefined,
+          tour_id: tourSeleccionado || undefined,
+          fecha_tour_id: fechaSeleccionada || undefined,
+          por_expirar: porExpirar || undefined,
+          requiere_accion: requiereAccion || undefined,
+          cursor: pageParam,
+        }),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (ultimaPagina) => ultimaPagina.next_cursor ?? undefined,
+    });
 
-  const reservas = data?.items ?? [];
-  const listaTours = Array.isArray(tours)
-    ? tours
-    : ((tours as unknown as { items?: Tour[] } | undefined)?.items ?? []);
+  const reservas = (data?.pages ?? []).flatMap((pagina) => pagina.items);
+  const listaTours = tours?.items ?? [];
   const listaFechas = Array.isArray(fechasTour) ? fechasTour : [];
   const filtrosActivos = [
     estadoSeleccionado,
@@ -151,7 +152,9 @@ function Reservas() {
     >
       <div className="flex flex-col gap-6">
         <p className="text-sm text-muted-foreground">
-          {isPending ? "Cargando…" : `${data?.total ?? reservas.length} reservas en total`}
+          {isPending
+            ? "Cargando…"
+            : `${data?.pages[0]?.total ?? reservas.length} reservas en total`}
         </p>
 
         {/* Barra de búsqueda */}
@@ -213,6 +216,18 @@ function Reservas() {
           <ListaReservas reservas={reservas} />
         ) : (
           <KanbanReservas reservas={reservas} />
+        )}
+
+        {hasNextPage && (
+          <div className="flex justify-center">
+            <button
+              onClick={() => fetchNextPage()}
+              disabled={isFetchingNextPage}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input bg-background px-6 text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+            >
+              {isFetchingNextPage ? "Cargando..." : "Cargar más reservas"}
+            </button>
+          </div>
         )}
 
         {/* Panel de filtros */}

@@ -314,6 +314,62 @@ export interface Pagina<T> {
   total: number;
 }
 
+export interface FiltrosTours {
+  estado?: string | undefined;
+  tipo?: string | undefined;
+  busqueda?: string | undefined;
+  cursor?: string | undefined;
+  limite?: number | undefined;
+}
+
+export interface FiltrosSalidas {
+  mes?: string | undefined;
+  tour_id?: string | undefined;
+  estado?: string | undefined;
+  busqueda?: string | undefined;
+  desde?: string | undefined;
+  hasta?: string | undefined;
+  orden?: "asc" | "desc" | undefined;
+  cursor?: string | undefined;
+  limite?: number | undefined;
+}
+
+export interface FiltrosClientes {
+  busqueda?: string | undefined;
+  cursor?: string | undefined;
+  limite?: number | undefined;
+}
+
+export interface SalidaAdmin {
+  fecha_tour_id: string;
+  tour: string;
+  tour_id?: string;
+  fecha: string;
+  hora: string;
+  estado: string;
+  vendidos: number;
+  retenidos: number;
+  total: number;
+  alertas: string[];
+}
+
+export type TourAdmin = Tour & {
+  salidas_total: number;
+  salidas_futuras: number;
+  proxima_salida: string | null;
+};
+
+export interface ClienteAdmin {
+  id: string;
+  nombre: string;
+  documento_enmascarado: string;
+  telefono: string;
+  correo?: string;
+  reservas: number;
+  ultima_reserva?: string | null;
+  notas?: string;
+}
+
 export interface FiltroPagos {
   estado?: string | undefined;
   busqueda?: string | undefined;
@@ -515,7 +571,7 @@ export interface ApiAdmin {
   ): Promise<PuntoSalida>;
   eliminarPuntoSalida(id: string): Promise<PuntoSalida & { eliminado: boolean }>;
 
-  tours(): Promise<Tour[]>;
+  tours(params?: FiltrosTours): Promise<Pagina<TourAdmin>>;
   tour(id: string): Promise<{
     tour: Tour;
     fechas: FechaTour[];
@@ -593,19 +649,7 @@ export interface ApiAdmin {
   requisitosTour(id: string): Promise<{ ok: boolean; requisitos: RequisitoTour[] }>;
   exportarCatalogo(): Promise<unknown>;
 
-  salidas(params?: { mes?: string; tour_id?: string }): Promise<
-    {
-      fecha_tour_id: string;
-      tour: string;
-      fecha: string;
-      hora: string;
-      estado: string;
-      vendidos: number;
-      retenidos: number;
-      total: number;
-      alertas: string[];
-    }[]
-  >;
+  salidas(params?: FiltrosSalidas): Promise<Pagina<SalidaAdmin>>;
   salida(id: string): Promise<{
     fecha: FechaTour;
     tour: Tour;
@@ -621,18 +665,7 @@ export interface ApiAdmin {
     manifest: Reserva[];
   }>;
 
-  clientes(params: { busqueda?: string }): Promise<{
-    items: {
-      id: string;
-      nombre: string;
-      documento_enmascarado: string;
-      telefono: string;
-      correo?: string;
-      reservas: number;
-      ultima_reserva?: string | null;
-      notas?: string;
-    }[];
-  }>;
+  clientes(params: FiltrosClientes): Promise<Pagina<ClienteAdmin>>;
   cliente(id: string): Promise<{
     id: string;
     nombre: string;

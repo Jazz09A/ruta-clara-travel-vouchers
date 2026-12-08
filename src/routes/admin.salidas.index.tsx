@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Calendar, Users, AlertTriangle, Filter, Search, ChevronDown } from "lucide-react";
 import { BadgeEstado } from "@/components/admin/BadgeEstado";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatDate, formatTime } from "@/lib/format";
 import { MARCA } from "@/lib/brand";
+import type { SalidaAdmin } from "@/lib/domain/api";
 
 export const Route = createFileRoute("/admin/salidas/")({
   head: () => ({
@@ -22,18 +23,7 @@ export const Route = createFileRoute("/admin/salidas/")({
   component: Salidas,
 });
 
-interface Salida {
-  fecha_tour_id: string;
-  tour: string;
-  tour_id?: string;
-  fecha: string;
-  hora: string;
-  estado: string;
-  vendidos: number;
-  retenidos: number;
-  total: number;
-  alertas: string[];
-}
+type Salida = SalidaAdmin;
 
 const MESES = [
   "Enero",
@@ -50,6 +40,8 @@ const MESES = [
   "Diciembre",
 ];
 
+const ESTADOS_SALIDA = ["borrador", "publicada", "cerrada", "cancelada"];
+
 function Salidas() {
   const [vista, setVista] = useState<"lista" | "calendario">("lista");
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
@@ -58,39 +50,60 @@ function Salidas() {
   const [busqueda, setBusqueda] = useState("");
   const [pasadasAbiertas, setPasadasAbiertas] = useState(false);
 
+  const busquedaDebounced = useDeferredValue(busqueda);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const ayer = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
   const { data: tours } = useQuery({
-    queryKey: ["admin", "tours"],
-    queryFn: () => api.admin.tours(),
+    queryKey: ["admin", "tours", "catalogo"],
+    queryFn: () => api.admin.tours({ limite: 200 }),
+    staleTime: 60_000,
   });
+  const listaTours = tours?.items ?? [];
+
+  const filtrosBase = {
+    tour_id: tourSeleccionado || undefined,
+    estado: estadoSeleccionado || undefined,
+    busqueda: busquedaDebounced.trim() || undefined,
+  };
+
   const {
-    data: salidas,
+    data: activasData,
     isPending,
     isError,
-  } = useQuery({
-    queryKey: ["admin", "salidas", tourSeleccionado],
-    queryFn: () => api.admin.salidas(tourSeleccionado ? { tour_id: tourSeleccionado } : undefined),
+    hasNextPage: hayMasActivas,
+    fetchNextPage: cargarMasActivas,
+    isFetchingNextPage: cargandoMasActivas,
+  } = useInfiniteQuery({
+    queryKey: ["admin", "salidas", "activas", filtrosBase],
+    queryFn: ({ pageParam }) =>
+      api.admin.salidas({ ...filtrosBase, desde: hoy, orden: "asc", cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (ultimaPagina) => ultimaPagina.next_cursor ?? undefined,
   });
 
-  const salidasFiltradas = useMemo<Salida[]>(() => {
-    const items = (salidas ?? []) as Salida[];
-    const q = busqueda.trim().toLowerCase();
-    return items.filter(
-      (s) =>
-        (!estadoSeleccionado || s.estado === estadoSeleccionado) &&
-        (!q || s.tour.toLowerCase().includes(q)),
-    );
-  }, [salidas, estadoSeleccionado, busqueda]);
+  const {
+    data: pasadasData,
+    hasNextPage: hayMasPasadas,
+    fetchNextPage: cargarMasPasadas,
+    isFetchingNextPage: cargandoMasPasadas,
+  } = useInfiniteQuery({
+    queryKey: ["admin", "salidas", "pasadas", filtrosBase],
+    queryFn: ({ pageParam }) =>
+      api.admin.salidas({
+        ...filtrosBase,
+        hasta: ayer,
+        orden: "desc",
+        limite: 10,
+        cursor: pageParam,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (ultimaPagina) => ultimaPagina.next_cursor ?? undefined,
+  });
 
-  // Las salidas con fecha pasada no ensucian la vista principal: van aparte.
-  const hoy = new Date().toISOString().slice(0, 10);
-  const { activas, pasadas } = useMemo(() => {
-    const activas: Salida[] = [];
-    const pasadas: Salida[] = [];
-    for (const s of salidasFiltradas) {
-      (s.fecha < hoy ? pasadas : activas).push(s);
-    }
-    return { activas, pasadas };
-  }, [salidasFiltradas, hoy]);
+  const activas = useMemo(() => (activasData?.pages ?? []).flatMap((p) => p.items), [activasData]);
+  const pasadas = useMemo(() => (pasadasData?.pages ?? []).flatMap((p) => p.items), [pasadasData]);
+  const totalPasadas = pasadasData?.pages[0]?.total ?? 0;
 
   // Agrupar por mes para vista lista
   const porMes = activas.reduce(
@@ -104,10 +117,7 @@ function Salidas() {
     {} as Record<string, Salida[]>,
   );
 
-  const estados = useMemo(
-    () => [...new Set(salidasFiltradas.map((s) => s.estado))],
-    [salidasFiltradas],
-  );
+  const estados = ESTADOS_SALIDA;
 
   const porMesPasadas = pasadas.reduce(
     (acc, salida) => {
@@ -203,8 +213,20 @@ function Salidas() {
           <CalendarioSalidas salidas={activas} />
         )}
 
+        {!isPending && !isError && hayMasActivas && (
+          <div className="flex justify-center">
+            <button
+              onClick={() => cargarMasActivas()}
+              disabled={cargandoMasActivas}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input bg-background px-6 text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+            >
+              {cargandoMasActivas ? "Cargando..." : "Cargar más salidas"}
+            </button>
+          </div>
+        )}
+
         {/* Salidas ya pasadas: apartadas para consulta histórica */}
-        {!isPending && !isError && pasadas.length > 0 && (
+        {!isPending && !isError && totalPasadas > 0 && (
           <div className="rounded-2xl border border-border bg-card">
             <button
               onClick={() => setPasadasAbiertas((v) => !v)}
@@ -212,7 +234,7 @@ function Salidas() {
               aria-expanded={pasadasAbiertas}
             >
               <span className="text-sm font-semibold text-foreground">
-                Salidas pasadas ({pasadas.length})
+                Salidas pasadas ({totalPasadas})
               </span>
               <ChevronDown
                 className={`h-4 w-4 text-muted-foreground transition-transform ${pasadasAbiertas ? "rotate-180" : ""}`}
@@ -225,6 +247,17 @@ function Salidas() {
                   <ListaSalidas porMes={porMesPasadas} />
                 ) : (
                   <CalendarioSalidas salidas={pasadas} />
+                )}
+                {hayMasPasadas && (
+                  <div className="mt-4 flex justify-center">
+                    <button
+                      onClick={() => cargarMasPasadas()}
+                      disabled={cargandoMasPasadas}
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input bg-background px-6 text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+                    >
+                      {cargandoMasPasadas ? "Cargando..." : "Cargar más"}
+                    </button>
+                  </div>
                 )}
               </div>
             )}
@@ -247,7 +280,7 @@ function Salidas() {
               onChange={(e) => setTourSeleccionado(e.target.value)}
             >
               <option value="">Todos los tours</option>
-              {(tours ?? []).map((t) => (
+              {listaTours.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.nombre}
                 </option>

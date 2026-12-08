@@ -80,12 +80,12 @@ export function AsistenteTour({ onCreado }: AsistenteTourProps) {
 
   const { data: tours } = useQuery({
     queryKey: ["admin", "tours"],
-    queryFn: () => api.admin.tours(),
+    queryFn: () => api.admin.tours({ limite: 200 }),
   });
 
   const familias = React.useMemo(() => {
     const set = new Set<string>();
-    for (const tour of tours ?? []) {
+    for (const tour of tours?.items ?? []) {
       if (tour.familia) set.add(tour.familia);
     }
     return [...set].sort((a, b) => a.localeCompare(b, "es"));

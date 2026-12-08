@@ -60,7 +60,7 @@ function FichaTour() {
 
   const { data: todosTours } = useQuery({
     queryKey: ["admin", "tours"],
-    queryFn: () => api.admin.tours(),
+    queryFn: () => api.admin.tours({ limite: 200 }),
     enabled: puedeVer,
     staleTime: 60_000,
   });
@@ -174,7 +174,7 @@ function FichaTour() {
   // Familias ya usadas en el catálogo (sugerencias del editor).
   const familias = React.useMemo(() => {
     const set = new Set<string>();
-    for (const otro of todosTours ?? []) {
+    for (const otro of todosTours?.items ?? []) {
       if (otro.familia) set.add(otro.familia);
     }
     return [...set].sort((a, b) => a.localeCompare(b, "es"));

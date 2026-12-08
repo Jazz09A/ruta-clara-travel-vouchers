@@ -2860,8 +2860,34 @@ const admin: ApiSurface["admin"] = {
     return { ok: true };
   },
 
-  async tours() {
-    return db().tours;
+  async tours(params) {
+    const datos = db();
+    const hoy = new Date().toISOString().slice(0, 10);
+    let items = [...datos.tours];
+    if (params?.estado) items = items.filter((t) => t.estado === params.estado);
+    if (params?.tipo) items = items.filter((t) => t.tipo === params.tipo);
+    if (params?.busqueda) {
+      const q = params.busqueda.toLowerCase().trim();
+      items = items.filter(
+        (t) =>
+          t.nombre.toLowerCase().includes(q) || (t.descripcion ?? "").toLowerCase().includes(q),
+      );
+    }
+    const conStats = items.map((t) => {
+      const fechas = datos.fechas.filter((f) => f.tour_id === t.id);
+      const futuras = fechas.filter((f) => f.fecha_salida >= hoy && f.estado === "publicada");
+      return {
+        ...t,
+        salidas_total: fechas.length,
+        salidas_futuras: futuras.length,
+        proxima_salida: futuras.map((f) => f.fecha_salida).sort()[0] ?? null,
+      };
+    });
+    const limite = params?.limite ?? 20;
+    const cursor = params?.cursor ? Number.parseInt(params.cursor, 10) : 0;
+    const pagina = conStats.slice(cursor, cursor + limite);
+    const siguiente = cursor + limite < conStats.length ? String(cursor + limite) : null;
+    return { items: pagina, next_cursor: siguiente, total: conStats.length };
   },
 
   async tour(id) {
@@ -3519,10 +3545,12 @@ const admin: ApiSurface["admin"] = {
 
   async salidas(params) {
     const datos = db();
-    return datos.fechas
+    let filas = datos.fechas
       .filter((f) => (params?.tour_id ? f.tour_id === params.tour_id : true))
       .filter((f) => (params?.mes ? f.fecha_salida.startsWith(params.mes) : true))
-      .sort((a, b) => a.fecha_salida.localeCompare(b.fecha_salida))
+      .filter((f) => (params?.estado ? f.estado === params.estado : true))
+      .filter((f) => (params?.desde ? f.fecha_salida >= params.desde : true))
+      .filter((f) => (params?.hasta ? f.fecha_salida <= params.hasta : true))
       .map((f) => {
         const alertas: string[] = [];
         const libres = f.cupos_total - f.cupos_vendidos - f.cupos_retenidos;
@@ -3533,6 +3561,7 @@ const admin: ApiSurface["admin"] = {
         return {
           fecha_tour_id: f.id,
           tour: datos.tours.find((t) => t.id === f.tour_id)?.nombre ?? "Tour",
+          tour_id: f.tour_id,
           fecha: f.fecha_salida,
           hora: f.hora_salida,
           estado: f.estado,
@@ -3542,6 +3571,20 @@ const admin: ApiSurface["admin"] = {
           alertas,
         };
       });
+    if (params?.busqueda) {
+      const q = params.busqueda.toLowerCase().trim();
+      filas = filas.filter((f) => f.tour.toLowerCase().includes(q));
+    }
+    filas.sort((a, b) =>
+      params?.orden === "desc"
+        ? b.fecha.localeCompare(a.fecha) || b.fecha_tour_id.localeCompare(a.fecha_tour_id)
+        : a.fecha.localeCompare(b.fecha) || a.fecha_tour_id.localeCompare(b.fecha_tour_id),
+    );
+    const limite = params?.limite ?? 25;
+    const cursor = params?.cursor ? Number.parseInt(params.cursor, 10) : 0;
+    const pagina = filas.slice(cursor, cursor + limite);
+    const siguiente = cursor + limite < filas.length ? String(cursor + limite) : null;
+    return { items: pagina, next_cursor: siguiente, total: filas.length };
   },
 
   async salida(id) {
@@ -3617,7 +3660,11 @@ const admin: ApiSurface["admin"] = {
           c.telefono.includes(q),
       );
     }
-    return { items };
+    const limite = params.limite ?? 20;
+    const cursor = params.cursor ? Number.parseInt(params.cursor, 10) : 0;
+    const pagina = items.slice(cursor, cursor + limite);
+    const siguiente = cursor + limite < items.length ? String(cursor + limite) : null;
+    return { items: pagina, next_cursor: siguiente, total: items.length };
   },
 
   async cliente(id) {
