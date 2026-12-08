@@ -97,6 +97,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
   }, [consultaReserva.data]);
   const saldoUsd = consultaResumen.data?.saldo_usd ?? reserva?.saldo_usd ?? "0.00";
   const whatsapp = consultaReserva.data?.config?.agencia_whatsapp ?? MARCA.whatsapp;
+  const correoHabilitado = consultaReserva.data?.config?.correo_habilitado !== false;
 
   const [estadoVoucher, setEstadoVoucher] = useState<EstadoVoucher>("inactivo");
   const [urlVoucher, setUrlVoucher] = useState("");
@@ -454,7 +455,7 @@ export function Voucher({ token, onReservaCerrada, refCorta, nombreTour }: Vouch
             </p>
           ) : null}
 
-          {estadoVoucher === "listo" && correoVoucher ? (
+          {estadoVoucher === "listo" && correoHabilitado && correoVoucher ? (
             <p className="text-xs leading-relaxed text-muted-foreground">
               {`También enviamos tu voucher a ${correoVoucher}.`}
             </p>

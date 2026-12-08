@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ApiError } from "@/lib/domain/api";
 import { api } from "@/lib/mock/api";
-import { resetDb } from "@/lib/mock/db";
+import { obtenerDb, resetDb } from "@/lib/mock/db";
 
 /**
  * Prueba de humo del backend simulado: recorre el ciclo completo de una
@@ -419,6 +419,39 @@ describe("API simulada — ciclo de vida de una reserva", () => {
     await expect(
       api.publica.completarPaso(token, "titular", {}, estado.reserva.version),
     ).resolves.toMatchObject({ paso_actual: "acompanantes" });
+  });
+
+  it("con correo deshabilitado el titular avanza sin OTP", async () => {
+    obtenerDb().data.config.correo_habilitado = false;
+    const creado = await api.admin.crearReserva({
+      fecha_tour_id: FECHA_CON_CUPO,
+      referencia_interna: "Correo deshabilitado",
+      pago: { metodo_clave: "transferencia", monto: "90.00" },
+    });
+    const token = tokenDeEnlace(creado.enlace);
+    await api.publica.iniciar(token, { acepta_aviso_privacidad: true }, idem());
+
+    let estado = await api.publica.reserva(token);
+    expect(estado.config?.correo_habilitado).toBe(false);
+
+    await api.publica.guardarTitular(token, DATOS_TITULAR, estado.reserva.version);
+    estado = await api.publica.reserva(token);
+
+    await expect(
+      api.publica.solicitarOtp(token, {
+        email: DATOS_TITULAR.correo,
+        name: DATOS_TITULAR.nombre,
+      }),
+    ).rejects.toMatchObject({ status: 409, codigo: "CORREO_DESHABILITADO" });
+    await expect(
+      api.publica.verificarOtp(token, { email: DATOS_TITULAR.correo, codigo: "123456" }),
+    ).rejects.toMatchObject({ status: 409, codigo: "CORREO_DESHABILITADO" });
+
+    await expect(
+      api.publica.completarPaso(token, "titular", {}, estado.reserva.version),
+    ).resolves.toMatchObject({ paso_actual: "acompanantes" });
+    const despues = await api.publica.reserva(token);
+    expect(despues.reserva.correo_verificado ?? null).toBeNull();
   });
 
   it("el catálogo de puntos de salida admite crear, editar y eliminar", async () => {
