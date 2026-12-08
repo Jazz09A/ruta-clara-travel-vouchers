@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Copy, Filter, Map as MapIcon, Plus, Search, X } from "lucide-react";
 
 import { DialogoActivar } from "@/components/admin/tours/dialogo-activar";
@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/table";
 import { ETIQUETA_TIPO_TOUR, formatDate } from "@/lib/format";
 import type { EstadoTour, TipoTour, Tour } from "@/lib/domain/types";
+import type { TourAdmin } from "@/lib/domain/api";
 import { api } from "@/lib/api";
 
 export const Route = createFileRoute("/admin/tours/")({
@@ -71,11 +72,6 @@ const TIPOS: { valor: TipoTour; texto: string }[] = [
   { valor: "multi_dia", texto: "Multi-día" },
 ];
 
-interface ResumenSalidas {
-  proxima: string | null;
-  salidas: number;
-}
-
 function CatalogoTours() {
   const puedeVer = usePermisoAdmin("tours.ver");
   const puedeEditar = usePermisoAdmin("tours.editar");
@@ -97,71 +93,47 @@ function CatalogoTours() {
   // Los requisitos de activación los calcula el servidor.
   const requisitos = useRequisitosTour(tourActivar?.id ?? null);
 
+  const busquedaDiferida = React.useDeferredValue(busqueda);
+
   const {
-    data: tours,
+    data: toursData,
     isPending,
     isError,
     error,
     refetch,
-  } = useQuery({
-    queryKey: ["admin", "tours"],
-    queryFn: () => api.admin.tours(),
+    hasNextPage: hayMasTours,
+    fetchNextPage: cargarMasTours,
+    isFetchingNextPage: cargandoMasTours,
+  } = useInfiniteQuery({
+    queryKey: ["admin", "tours", busquedaDiferida, estado, tipo],
+    queryFn: ({ pageParam }) =>
+      api.admin.tours({
+        busqueda: busquedaDiferida.trim() || undefined,
+        estado: estado || undefined,
+        tipo: tipo || undefined,
+        cursor: pageParam,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (ultimaPagina) => ultimaPagina.next_cursor ?? undefined,
     enabled: puedeVer,
   });
 
-  const { data: salidas } = useQuery({
-    queryKey: ["admin", "salidas"],
-    queryFn: () => api.admin.salidas(),
-    enabled: puedeVer,
-  });
-
-  const resumenPorTour = React.useMemo(() => {
-    const mapa = new Map<string, ResumenSalidas>();
-    const hoy = new Date().toISOString().slice(0, 10);
-    for (const salida of salidas ?? []) {
-      if (salida.fecha < hoy) continue;
-      const actual = mapa.get(salida.tour) ?? { proxima: null, salidas: 0 };
-      mapa.set(salida.tour, {
-        salidas: actual.salidas + 1,
-        proxima:
-          actual.proxima === null || salida.fecha < actual.proxima ? salida.fecha : actual.proxima,
-      });
-    }
-    return mapa;
-  }, [salidas]);
-
-  const filtrados = React.useMemo(() => {
-    const texto = busqueda.trim().toLowerCase();
-    return (tours ?? [])
-      .filter((tour) => (estado === "" ? true : tour.estado === estado))
-      .filter((tour) => (tipo === "" ? true : tour.tipo === tipo))
-      .filter((tour) => (texto === "" ? true : tour.nombre.toLowerCase().includes(texto)))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-  }, [tours, estado, tipo, busqueda]);
+  const filtrados = React.useMemo(
+    () =>
+      (toursData?.pages ?? [])
+        .flatMap((pagina) => pagina.items)
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+    [toursData],
+  );
+  const totalTours = toursData?.pages[0]?.total ?? filtrados.length;
 
   // Tours que ya cumplieron todas sus salidas: se apartan en su propia sección.
-  const nombresPasados = React.useMemo(() => {
-    const hoy = new Date().toISOString().slice(0, 10);
-    const stats = new Map<string, { total: number; futuras: number }>();
-    for (const salida of salidas ?? []) {
-      const s = stats.get(salida.tour) ?? { total: 0, futuras: 0 };
-      s.total += 1;
-      if (salida.fecha >= hoy) s.futuras += 1;
-      stats.set(salida.tour, s);
-    }
-    const nombres = new Set<string>();
-    for (const [nombre, s] of stats) {
-      if (s.total > 0 && s.futuras === 0) nombres.add(nombre);
-    }
-    return nombres;
-  }, [salidas]);
-
   const { vigentes, pasados } = React.useMemo(
     () => ({
-      vigentes: filtrados.filter((tour) => !nombresPasados.has(tour.nombre)),
-      pasados: filtrados.filter((tour) => nombresPasados.has(tour.nombre)),
+      vigentes: filtrados.filter((tour) => !(tour.salidas_total > 0 && tour.salidas_futuras === 0)),
+      pasados: filtrados.filter((tour) => tour.salidas_total > 0 && tour.salidas_futuras === 0),
     }),
-    [filtrados, nombresPasados],
+    [filtrados],
   );
 
   const filtrosActivos = [estado, tipo, busqueda.trim()].filter((valor) => valor !== "").length;
@@ -278,7 +250,7 @@ function CatalogoTours() {
 
       <Seccion
         titulo="Catálogo"
-        descripcion={`${filtrados.length} ${filtrados.length === 1 ? "tour" : "tours"} en la lista`}
+        descripcion={`${totalTours} ${totalTours === 1 ? "tour" : "tours"} en la lista`}
         acciones={
           <Button
             type="button"
@@ -467,7 +439,6 @@ function CatalogoTours() {
               <ListaTours
                 items={vigentes}
                 puedeEditar={puedeEditar}
-                resumenPorTour={resumenPorTour}
                 duplicarPendiente={duplicar.isPending}
                 onDuplicar={(id) => duplicar.mutate(id)}
                 onActivar={(tour) => {
@@ -486,7 +457,6 @@ function CatalogoTours() {
               <SeccionPasados
                 tours={pasados}
                 puedeEditar={puedeEditar}
-                resumenPorTour={resumenPorTour}
                 duplicarPendiente={duplicar.isPending}
                 onDuplicar={(id) => duplicar.mutate(id)}
                 onActivar={(tour) => {
@@ -499,6 +469,20 @@ function CatalogoTours() {
                   setTourArchivar(tour);
                 }}
               />
+            ) : null}
+
+            {hayMasTours ? (
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => cargarMasTours()}
+                  disabled={cargandoMasTours}
+                  className="min-h-11"
+                >
+                  {cargandoMasTours ? "Cargando..." : "Cargar más tours"}
+                </Button>
+              </div>
             ) : null}
           </div>
         )}
@@ -627,14 +611,13 @@ function CatalogoTours() {
 
 interface AccionesTour {
   puedeEditar: boolean;
-  resumenPorTour: Map<string, ResumenSalidas>;
   duplicarPendiente: boolean;
   onDuplicar: (id: string) => void;
   onActivar: (tour: Tour) => void;
   onArchivar: (tour: Tour) => void;
 }
 
-function ListaTours({ items, ...acciones }: AccionesTour & { items: Tour[] }) {
+function ListaTours({ items, ...acciones }: AccionesTour & { items: TourAdmin[] }) {
   return (
     <>
       {/* Móvil: tarjetas (UX-21) */}
@@ -669,8 +652,7 @@ function ListaTours({ items, ...acciones }: AccionesTour & { items: Tour[] }) {
   );
 }
 
-function TarjetaTour({ tour, ...acciones }: AccionesTour & { tour: Tour }) {
-  const resumen = acciones.resumenPorTour.get(tour.nombre);
+function TarjetaTour({ tour, ...acciones }: AccionesTour & { tour: TourAdmin }) {
   return (
     <li className="rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-start justify-between gap-2">
@@ -687,8 +669,8 @@ function TarjetaTour({ tour, ...acciones }: AccionesTour & { tour: Tour }) {
       </div>
 
       <p className="mt-2 text-xs text-muted-foreground">
-        {resumen && resumen.proxima
-          ? `Próxima salida: ${formatDate(resumen.proxima)}`
+        {tour.proxima_salida
+          ? `Próxima salida: ${formatDate(tour.proxima_salida)}`
           : "Sin salidas programadas"}
       </p>
 
@@ -733,8 +715,7 @@ function TarjetaTour({ tour, ...acciones }: AccionesTour & { tour: Tour }) {
   );
 }
 
-function FilaTour({ tour, ...acciones }: AccionesTour & { tour: Tour }) {
-  const resumen = acciones.resumenPorTour.get(tour.nombre);
+function FilaTour({ tour, ...acciones }: AccionesTour & { tour: TourAdmin }) {
   return (
     <TableRow>
       <TableCell>
@@ -749,7 +730,7 @@ function FilaTour({ tour, ...acciones }: AccionesTour & { tour: Tour }) {
       <TableCell>
         <EstadoBadge estado={tour.estado} />
       </TableCell>
-      <TableCell>{resumen && resumen.proxima ? formatDate(resumen.proxima) : "—"}</TableCell>
+      <TableCell>{tour.proxima_salida ? formatDate(tour.proxima_salida) : "—"}</TableCell>
       <TableCell className="text-right">
         {acciones.puedeEditar ? (
           <div className="flex flex-wrap justify-end gap-2">
@@ -798,7 +779,7 @@ function FilaTour({ tour, ...acciones }: AccionesTour & { tour: Tour }) {
 // Sección aparte: tours que ya pasaron todas sus fechas
 // ---------------------------------------------------------------------------
 
-function SeccionPasados({ tours, ...acciones }: AccionesTour & { tours: Tour[] }) {
+function SeccionPasados({ tours, ...acciones }: AccionesTour & { tours: TourAdmin[] }) {
   const [abierta, setAbierta] = React.useState(false);
   return (
     <section className="rounded-2xl border border-border bg-card">

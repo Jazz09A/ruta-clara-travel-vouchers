@@ -15,12 +15,19 @@ import {
   type AccionValidacion,
   type ApiPublica,
   type ApiSurface,
+  type ClienteAdmin,
   type DatosTitular,
   type FiltroPagos,
+  type FiltrosClientes,
   type FiltrosReservas,
+  type FiltrosSalidas,
+  type FiltrosTours,
+  type Pagina,
   type ReportePago,
   type RespuestasFormulario,
+  type SalidaAdmin,
   type SesionAdmin,
+  type TourAdmin,
 } from "@/lib/domain/api";
 import type {
   Auditoria,
@@ -656,14 +663,8 @@ const admin = {
     peticion(`/adminfx/pagos/${id}/reembolso`, { metodo: "POST", admin: true, body }),
 
   // ── tours / fechas / tarifas / formulario ──────────────────────────
-  // El backend pagina `tours`; las pantallas actuales consumen la lista
-  // completa (catálogo pequeño), así que se normaliza la primera página.
-  tours: async () => {
-    const respuesta = await peticion<
-      Tour[] | { items: Tour[]; next_cursor: string | null; total: number }
-    >("/adminfx/tours", { admin: true }, { limite: 100 });
-    return normalizePaginatedResponse(respuesta, "items");
-  },
+  tours: (params?: FiltrosTours) =>
+    peticion<Pagina<TourAdmin>>("/adminfx/tours", { admin: true }, queryParams({ ...params })),
 
   tour: (id: string) => peticion(`/adminfx/tours/${id}`, { admin: true }),
 
@@ -765,18 +766,18 @@ const admin = {
   exportarCatalogo: () => peticion("/adminfx/catalogo/documento", { admin: true }),
 
   // ── salidas ────────────────────────────────────────────────────────
-  salidas: (params?: { mes?: string; tour_id?: string }) =>
-    peticion(
-      "/adminfx/salidas",
-      { admin: true },
-      queryParams({ mes: params?.mes, tour_id: params?.tour_id }),
-    ),
+  salidas: (params?: FiltrosSalidas) =>
+    peticion<Pagina<SalidaAdmin>>("/adminfx/salidas", { admin: true }, queryParams({ ...params })),
 
   salida: (id: string) => peticion(`/adminfx/salidas/${id}`, { admin: true }),
 
   // ── clientes ───────────────────────────────────────────────────────
-  clientes: (params: { busqueda?: string }) =>
-    peticion("/adminfx/clientes", { admin: true }, { busqueda: params.busqueda }),
+  clientes: (params: FiltrosClientes) =>
+    peticion<Pagina<ClienteAdmin>>(
+      "/adminfx/clientes",
+      { admin: true },
+      queryParams({ ...params }),
+    ),
 
   cliente: (id: string) => peticion(`/adminfx/clientes/${encodeURIComponent(id)}`, { admin: true }),
 

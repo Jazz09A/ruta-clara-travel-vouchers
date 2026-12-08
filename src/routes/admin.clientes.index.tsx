@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { Search, Users, Phone, Mail, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -35,10 +35,14 @@ function Clientes() {
   const busquedaDebounced = useDeferredValue(busqueda);
   const queryClient = useQueryClient();
 
-  const { data, isPending, isError } = useQuery({
-    queryKey: ["admin", "clientes", busquedaDebounced],
-    queryFn: () => api.admin.clientes({ busqueda: busquedaDebounced || undefined }),
-  });
+  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: ["admin", "clientes", busquedaDebounced],
+      queryFn: ({ pageParam }) =>
+        api.admin.clientes({ busqueda: busquedaDebounced || undefined, cursor: pageParam }),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (ultimaPagina) => ultimaPagina.next_cursor ?? undefined,
+    });
 
   const exportar = useMutation({
     mutationFn: () => api.admin.crearExportacion("clientes"),
@@ -49,7 +53,7 @@ function Clientes() {
     onError: () => toast.error("No pudimos solicitar la exportación."),
   });
 
-  const clientes = (data?.items ?? []) as ClienteItem[];
+  const clientes = (data?.pages ?? []).flatMap((pagina) => pagina.items) as ClienteItem[];
 
   return (
     <AdminShell
@@ -128,6 +132,17 @@ function Clientes() {
             {clientes.map((cliente) => (
               <TarjetaCliente key={cliente.id} cliente={cliente} />
             ))}
+            {hasNextPage && (
+              <div className="flex justify-center pt-2">
+                <button
+                  onClick={() => fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input bg-background px-6 text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+                >
+                  {isFetchingNextPage ? "Cargando..." : "Cargar más clientes"}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
