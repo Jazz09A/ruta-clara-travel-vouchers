@@ -123,6 +123,14 @@ function anio(n: number): string {
   return `${n} año${n === 1 ? "" : "s"}`;
 }
 
+/** `el mismo día`, `3 días antes` o `2 días después` de la salida. */
+export function formatCumpleanosDias(dias: number): string {
+  if (dias === 0) return "el mismo día";
+  const n = Math.abs(dias);
+  const texto = `${n} día${n === 1 ? "" : "s"}`;
+  return dias > 0 ? `${texto} después` : `${texto} antes`;
+}
+
 /** Cuenta regresiva: `Hh MMm` bajo 24 h, `MM:SS` bajo 10 min. */
 export function formatCountdown(msRestantes: number): string {
   if (msRestantes <= 0) return "00:00";

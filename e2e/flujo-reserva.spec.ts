@@ -30,7 +30,6 @@ const TITULAR = {
   doc: "20345678",
   año: "1990",
   tel: "4121234567",
-  correo: "maria.e2e@test.ve",
 };
 const ACOMPANANTE = { nombre: "Pedro Niño Test", doc: "80123456", año: "2018", tel: "4141234567" };
 /** Menor de 5 años: viaja gratis (sin costo, en piernas de su representante). */
@@ -61,6 +60,9 @@ test("flujo completo: enlace → registro → pago → validación → voucher",
 }, testInfo) => {
   const referenciaInterna = `E2E ${testInfo.project.name} ${Date.now()}`;
   const referenciaPago = `E2E-${testInfo.project.name.slice(0, 4).toUpperCase()}-${Date.now()}`;
+  // Único por proyecto: si el correo ya se verificó, el servidor hereda la
+  // verificación y el paso de OTP no se muestra (correcto en producción).
+  const correo = `maria.e2e.${testInfo.project.name}.${Date.now()}@test.ve`;
   let token = "";
   let codigoReserva = "";
 
@@ -139,7 +141,20 @@ test("flujo completo: enlace → registro → pago → validación → voucher",
     await page.getByLabel("Número de documento").fill(TITULAR.doc);
     await elegirFechaNacimiento(page, page, "10", "Junio", TITULAR.año);
     await page.getByLabel("Teléfono (WhatsApp)").fill(TITULAR.tel);
-    await page.getByLabel("Correo electrónico").fill(TITULAR.correo);
+    await page.getByLabel("Correo electrónico").fill(correo);
+
+    // Verificación del correo por OTP: el backend en dev/staging responde con
+    // `codigo_dev` (OTP_DEV_ECHO) y la UI lo muestra para poder probar el flujo
+    // sin correo real.
+    await page.getByRole("button", { name: "Enviar código" }).click();
+    const avisoCodigo = page.getByText(/tu código es/i);
+    await expect(avisoCodigo).toBeVisible({ timeout: 20_000 });
+    const codigoOtp = (await avisoCodigo.textContent())?.match(/(\d{6})/)?.[1] ?? "";
+    expect(codigoOtp).toMatch(/^\d{6}$/);
+    await page.locator("#otp-codigo").fill(codigoOtp);
+    await page.getByRole("button", { name: "Verificar correo" }).click();
+    await expect(page.getByText("Correo verificado")).toBeVisible({ timeout: 20_000 });
+
     await page.getByLabel("Nombre del contacto").fill("Pedro Contacto");
     await page.getByLabel("Teléfono del contacto").fill("4149876543");
 

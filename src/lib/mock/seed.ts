@@ -1192,6 +1192,7 @@ function crearConfiguracion(tourActivoDefault: string): Configuracion {
     // la selección de comida está apagada y el cliente no reporta pagos.
     comidas_deshabilitadas: true,
     reporte_pago_cliente: false,
+    correo_habilitado: true,
   };
 }
 

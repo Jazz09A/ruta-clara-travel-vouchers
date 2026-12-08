@@ -111,7 +111,7 @@ function Reportes() {
   // Salidas disponibles para filtros que requieren fecha_tour_id
   const { data: salidas } = useQuery({
     queryKey: ["salidas-exportacion"],
-    queryFn: () => api.admin.salidas(),
+    queryFn: () => api.admin.salidas({ limite: 200, orden: "desc" }),
     enabled: TIPOS_EXPORTACION.find((t) => t.valor === tipo)?.requiereSalida ?? false,
   });
 
@@ -226,7 +226,7 @@ function Reportes() {
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
                 >
                   <option value="">Selecciona una salida…</option>
-                  {(salidas ?? []).map((s) => (
+                  {(salidas?.items ?? []).map((s) => (
                     <option key={s.fecha_tour_id} value={s.fecha_tour_id}>
                       {s.tour} — {s.fecha} {s.hora}
                     </option>

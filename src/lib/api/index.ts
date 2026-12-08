@@ -15,12 +15,19 @@ import {
   type AccionValidacion,
   type ApiPublica,
   type ApiSurface,
+  type ClienteAdmin,
   type DatosTitular,
   type FiltroPagos,
+  type FiltrosClientes,
   type FiltrosReservas,
+  type FiltrosSalidas,
+  type FiltrosTours,
+  type Pagina,
   type ReportePago,
   type RespuestasFormulario,
+  type SalidaAdmin,
   type SesionAdmin,
+  type TourAdmin,
 } from "@/lib/domain/api";
 import type {
   Auditoria,
@@ -336,6 +343,20 @@ const publica: ApiPublica = {
       body: { tipo_doc: body.tipo_doc, documento: body.documento },
     }),
 
+  solicitarOtp: (token, body) =>
+    peticion("/public/reserva/correo/solicitar", {
+      metodo: "POST",
+      token,
+      body: { email: body.email, name: body.name },
+    }),
+
+  verificarOtp: (token, body) =>
+    peticion("/public/reserva/correo/verificar", {
+      metodo: "POST",
+      token,
+      body: { email: body.email, codigo: body.codigo },
+    }),
+
   guardarAcompanantes: (token, pasajeros: Pasajero[], version) =>
     peticion("/public/reserva/acompanantes", {
       metodo: "PUT",
@@ -642,7 +663,8 @@ const admin = {
     peticion(`/adminfx/pagos/${id}/reembolso`, { metodo: "POST", admin: true, body }),
 
   // ── tours / fechas / tarifas / formulario ──────────────────────────
-  tours: () => peticion<Tour[]>("/adminfx/tours", { admin: true }),
+  tours: (params?: FiltrosTours) =>
+    peticion<Pagina<TourAdmin>>("/adminfx/tours", { admin: true }, queryParams({ ...params })),
 
   tour: (id: string) => peticion(`/adminfx/tours/${id}`, { admin: true }),
 
@@ -744,18 +766,18 @@ const admin = {
   exportarCatalogo: () => peticion("/adminfx/catalogo/documento", { admin: true }),
 
   // ── salidas ────────────────────────────────────────────────────────
-  salidas: (params?: { mes?: string; tour_id?: string }) =>
-    peticion(
-      "/adminfx/salidas",
-      { admin: true },
-      queryParams({ mes: params?.mes, tour_id: params?.tour_id }),
-    ),
+  salidas: (params?: FiltrosSalidas) =>
+    peticion<Pagina<SalidaAdmin>>("/adminfx/salidas", { admin: true }, queryParams({ ...params })),
 
   salida: (id: string) => peticion(`/adminfx/salidas/${id}`, { admin: true }),
 
   // ── clientes ───────────────────────────────────────────────────────
-  clientes: (params: { busqueda?: string }) =>
-    peticion("/adminfx/clientes", { admin: true }, { busqueda: params.busqueda }),
+  clientes: (params: FiltrosClientes) =>
+    peticion<Pagina<ClienteAdmin>>(
+      "/adminfx/clientes",
+      { admin: true },
+      queryParams({ ...params }),
+    ),
 
   cliente: (id: string) => peticion(`/adminfx/clientes/${encodeURIComponent(id)}`, { admin: true }),
 
@@ -812,6 +834,22 @@ const admin = {
 
   auditoria: (params?: { entidad?: string; usuario_id?: string; accion?: string }) =>
     peticion("/adminfx/auditoria", { admin: true }, queryParams({ ...params })),
+
+  correos: (params?: {
+    estado?: string;
+    plantilla?: string;
+    destinatario?: string;
+    reserva_id?: string;
+  }) => peticion("/auditoria/correos", { admin: true }, queryParams({ ...params })),
+
+  logs: (params?: {
+    nivel?: string;
+    codigo?: string;
+    request_id?: string;
+    desde?: string;
+    hasta?: string;
+    q?: string;
+  }) => peticion("/auditoria/logs", { admin: true }, queryParams({ ...params })),
 
   // ── vouchers (admin) ───────────────────────────────────────────────
   vouchers: async (reservaId: string) => {

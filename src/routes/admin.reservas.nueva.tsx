@@ -46,7 +46,7 @@ function CrearEnlace() {
 
   const { data: tours, isLoading: loadingTours } = useQuery({
     queryKey: ["admin", "tours"],
-    queryFn: () => api.admin.tours(),
+    queryFn: () => api.admin.tours({ limite: 200 }),
   });
 
   const { data: fechas, isLoading: loadingFechas } = useQuery({
@@ -61,7 +61,8 @@ function CrearEnlace() {
   const metodosActivos =
     configuracion?.metodos.filter((m) => m.activo).sort((a, b) => a.orden - b.orden) ?? [];
 
-  const tourSeleccionado = tours?.find((t) => t.id === tourId);
+  const listaTours = tours?.items ?? [];
+  const tourSeleccionado = listaTours.find((t) => t.id === tourId);
   const fechasDisponibles = tourId
     ? fechas?.filter((f) => f.tour_id === tourId && f.estado === "publicada")
     : [];
@@ -183,8 +184,8 @@ function CrearEnlace() {
                 disabled={loadingTours}
               >
                 <option value="">Selecciona un tour</option>
-                {tours
-                  ?.filter((t) => t.estado === "activo")
+                {listaTours
+                  .filter((t) => t.estado === "activo")
                   .map((tour) => (
                     <option key={tour.id} value={tour.id}>
                       {tour.nombre}

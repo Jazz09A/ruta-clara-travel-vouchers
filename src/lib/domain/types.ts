@@ -483,6 +483,14 @@ export interface Voucher {
   verif_token: string;
 }
 
+export interface CumpleanosCercano {
+  pasajero_ref: string;
+  nombre: string;
+  es_titular: boolean;
+  /** Días desde la salida del tour: negativo si ya pasó. */
+  dias: number;
+}
+
 export interface Reserva {
   id: string;
   codigo: string;
@@ -510,6 +518,8 @@ export interface Reserva {
   paso_actual: PasoActual;
   referencia_interna?: string | undefined;
   requiere_accion?: string | undefined;
+  /** Pasajeros cuyo cumpleaños cae a ±6 días de la fecha de salida. */
+  cumpleanos?: CumpleanosCercano[] | undefined;
   motivo_cierre?: string | undefined;
   terminos_version_id?: string | undefined;
   firma?: Firma | undefined;
@@ -531,6 +541,8 @@ export interface Reserva {
   titular?: Pasajero | null;
   acompanantes?: Pasajero[];
   respuestas?: Record<string, Respuesta>;
+  /** Correo del titular verificado por OTP (null si no se verificó). */
+  correo_verificado?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -721,6 +733,11 @@ export interface Configuracion {
    * desde la reserva. El flujo de reporte queda guardado por si se reactiva.
    */
   reporte_pago_cliente?: boolean | undefined;
+  /**
+   * Interruptor del correo transaccional (OTP y vouchers). Ausente en
+   * backends antiguos equivale a activo para no romper despliegues.
+   */
+  correo_habilitado?: boolean | undefined;
 }
 
 export interface CodigoPromocional {
@@ -752,6 +769,35 @@ export interface Auditoria {
   fecha: string;
   motivo?: string | undefined;
   cadena: "ok" | "rota";
+}
+
+/** Registro de un envío de correo (OTP o voucher) para monitoreo. */
+export interface CorreoLog {
+  id: string;
+  fecha: string;
+  reserva_id: string | null;
+  plantilla: string;
+  destinatario: string;
+  asunto: string | null;
+  estado: "en_cola" | "enviado" | "rebotado" | "fallido";
+  proveedor_msg_id: string | null;
+  error: string | null;
+}
+
+/** Log interno de error/warning de la API o jobs (solo superadmin). */
+export interface AppLog {
+  id: string;
+  fecha: string;
+  nivel: "error" | "warn";
+  status_code: number | null;
+  codigo: string | null;
+  mensaje: string;
+  stack: string | null;
+  request_id: string | null;
+  metodo: string | null;
+  ruta: string | null;
+  usuario_id: string | null;
+  ip: string | null;
 }
 
 export type TipoNotificacion = "pago" | "reserva" | "salida" | "sistema";
@@ -873,7 +919,20 @@ export type CodigoError =
   /** Login con credenciales válidas, pero la verificación de la sesión (`/auth/yo`) falló. */
   | "VERIFICACION_SESION"
   /** Onboarding ya completado: no se puede crear otro superadmin. */
-  | "SETUP_YA_COMPLETADO";
+  | "SETUP_YA_COMPLETADO"
+  /** El paso titular exige el correo verificado por OTP. */
+  | "CORREO_NO_VERIFICADO"
+  | "CORREO_DESHABILITADO"
+  | "CORREO_NO_ENVIADO"
+  | "CORREO_NO_CONFIGURADO"
+  | "OTP_COOLDOWN"
+  | "OTP_LIMITE"
+  | "OTP_NO_VIGENTE"
+  | "OTP_EXPIRADO"
+  | "OTP_INVALIDO"
+  | "OTP_INTENTOS_EXCEDIDOS"
+  | "OTP_VERIFICACION_INVALIDA"
+  | "OTP_VERIFICACION_EXPIRADA";
 
 export interface DetalleError {
   campo: string;

@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { Search, Users, Phone, Mail, Download } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 
@@ -34,10 +35,14 @@ function Clientes() {
   const busquedaDebounced = useDeferredValue(busqueda);
   const queryClient = useQueryClient();
 
-  const { data, isPending, isError } = useQuery({
-    queryKey: ["admin", "clientes", busquedaDebounced],
-    queryFn: () => api.admin.clientes({ busqueda: busquedaDebounced || undefined }),
-  });
+  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: ["admin", "clientes", busquedaDebounced],
+      queryFn: ({ pageParam }) =>
+        api.admin.clientes({ busqueda: busquedaDebounced || undefined, cursor: pageParam }),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (ultimaPagina) => ultimaPagina.next_cursor ?? undefined,
+    });
 
   const exportar = useMutation({
     mutationFn: () => api.admin.crearExportacion("clientes"),
@@ -48,7 +53,7 @@ function Clientes() {
     onError: () => toast.error("No pudimos solicitar la exportación."),
   });
 
-  const clientes = (data?.items ?? []) as ClienteItem[];
+  const clientes = (data?.pages ?? []).flatMap((pagina) => pagina.items) as ClienteItem[];
 
   return (
     <AdminShell
@@ -88,7 +93,22 @@ function Clientes() {
             titulo="No pudimos cargar los clientes"
             descripcion="Revisa tu conexión e inténtalo de nuevo."
           />
-        ) : clientes.length === 0 && !isPending ? (
+        ) : isPending ? (
+          <div className="space-y-3" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-3 w-44" />
+                    <Skeleton className="h-3 w-52" />
+                  </div>
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : clientes.length === 0 ? (
           <EmptyState
             titulo="No hay clientes"
             descripcion={
@@ -112,6 +132,17 @@ function Clientes() {
             {clientes.map((cliente) => (
               <TarjetaCliente key={cliente.id} cliente={cliente} />
             ))}
+            {hasNextPage && (
+              <div className="flex justify-center pt-2">
+                <button
+                  onClick={() => fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input bg-background px-6 text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+                >
+                  {isFetchingNextPage ? "Cargando..." : "Cargar más clientes"}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -1,11 +1,13 @@
 import type {
   ApiErrorBody,
+  AppLog,
   Auditoria,
   CampoDef,
   Categoria,
   CategoriasPrecio,
   CodigoError,
   Configuracion,
+  CorreoLog,
   DashboardData,
   DetalleError,
   DocumentoPunto,
@@ -189,7 +191,11 @@ export interface ApiPublica {
     token: string,
     datos: DatosTitular,
     version: number,
-  ): Promise<{ version: number; documento_imagen_id?: string | null }>;
+  ): Promise<{
+    version: number;
+    documento_imagen_id?: string | null;
+    correo_verificado?: string | null;
+  }>;
   /**
    * Autocompletado del titular por documento: busca pasajeros de cualquier
    * reserva anterior y devuelve los datos que el formulario puede rellenar
@@ -209,6 +215,24 @@ export interface ApiPublica {
       contacto_emergencia_telefono: string | null;
     };
   }>;
+  /**
+   * Solicita un código OTP de 6 dígitos para verificar el correo del titular.
+   * En entornos con `OTP_DEV_ECHO=true` la respuesta incluye `codigo_dev`.
+   */
+  solicitarOtp(
+    token: string,
+    body: { email: string; name: string },
+  ): Promise<{
+    expiresAt: string;
+    cooldownSeconds: number;
+    enviado: boolean;
+    codigo_dev?: string;
+  }>;
+  /** Verifica el código OTP y marca el correo como verificado en la reserva. */
+  verificarOtp(
+    token: string,
+    body: { email: string; codigo: string },
+  ): Promise<{ verificado: boolean }>;
   guardarAcompanantes(
     token: string,
     pasajeros: Pasajero[],
@@ -289,6 +313,62 @@ export interface Pagina<T> {
   items: T[];
   next_cursor: string | null;
   total: number;
+}
+
+export interface FiltrosTours {
+  estado?: string | undefined;
+  tipo?: string | undefined;
+  busqueda?: string | undefined;
+  cursor?: string | undefined;
+  limite?: number | undefined;
+}
+
+export interface FiltrosSalidas {
+  mes?: string | undefined;
+  tour_id?: string | undefined;
+  estado?: string | undefined;
+  busqueda?: string | undefined;
+  desde?: string | undefined;
+  hasta?: string | undefined;
+  orden?: "asc" | "desc" | undefined;
+  cursor?: string | undefined;
+  limite?: number | undefined;
+}
+
+export interface FiltrosClientes {
+  busqueda?: string | undefined;
+  cursor?: string | undefined;
+  limite?: number | undefined;
+}
+
+export interface SalidaAdmin {
+  fecha_tour_id: string;
+  tour: string;
+  tour_id?: string;
+  fecha: string;
+  hora: string;
+  estado: string;
+  vendidos: number;
+  retenidos: number;
+  total: number;
+  alertas: string[];
+}
+
+export type TourAdmin = Tour & {
+  salidas_total: number;
+  salidas_futuras: number;
+  proxima_salida: string | null;
+};
+
+export interface ClienteAdmin {
+  id: string;
+  nombre: string;
+  documento_enmascarado: string;
+  telefono: string;
+  correo?: string;
+  reservas: number;
+  ultima_reserva?: string | null;
+  notas?: string;
 }
 
 export interface FiltroPagos {
@@ -492,7 +572,7 @@ export interface ApiAdmin {
   ): Promise<PuntoSalida>;
   eliminarPuntoSalida(id: string): Promise<PuntoSalida & { eliminado: boolean }>;
 
-  tours(): Promise<Tour[]>;
+  tours(params?: FiltrosTours): Promise<Pagina<TourAdmin>>;
   tour(id: string): Promise<{
     tour: Tour;
     fechas: FechaTour[];
@@ -570,19 +650,7 @@ export interface ApiAdmin {
   requisitosTour(id: string): Promise<{ ok: boolean; requisitos: RequisitoTour[] }>;
   exportarCatalogo(): Promise<unknown>;
 
-  salidas(params?: { mes?: string; tour_id?: string }): Promise<
-    {
-      fecha_tour_id: string;
-      tour: string;
-      fecha: string;
-      hora: string;
-      estado: string;
-      vendidos: number;
-      retenidos: number;
-      total: number;
-      alertas: string[];
-    }[]
-  >;
+  salidas(params?: FiltrosSalidas): Promise<Pagina<SalidaAdmin>>;
   salida(id: string): Promise<{
     fecha: FechaTour;
     tour: Tour;
@@ -598,18 +666,7 @@ export interface ApiAdmin {
     manifest: Reserva[];
   }>;
 
-  clientes(params: { busqueda?: string }): Promise<{
-    items: {
-      id: string;
-      nombre: string;
-      documento_enmascarado: string;
-      telefono: string;
-      correo?: string;
-      reservas: number;
-      ultima_reserva?: string | null;
-      notas?: string;
-    }[];
-  }>;
+  clientes(params: FiltrosClientes): Promise<Pagina<ClienteAdmin>>;
   cliente(id: string): Promise<{
     id: string;
     nombre: string;
@@ -679,6 +736,24 @@ export interface ApiAdmin {
     usuario_id?: string;
     accion?: string;
   }): Promise<Auditoria[]>;
+
+  /** Logs de envíos de correo (OTP y vouchers) para monitoreo (solo SA). */
+  correos(params?: {
+    estado?: string;
+    plantilla?: string;
+    destinatario?: string;
+    reserva_id?: string;
+  }): Promise<CorreoLog[]>;
+
+  /** Logs internos de errores/warnings de la API y jobs (solo SA). */
+  logs(params?: {
+    nivel?: string;
+    codigo?: string;
+    request_id?: string;
+    desde?: string;
+    hasta?: string;
+    q?: string;
+  }): Promise<AppLog[]>;
 }
 
 // ---------------------------------------------------------------------------

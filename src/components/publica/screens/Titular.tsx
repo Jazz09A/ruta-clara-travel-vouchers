@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Pencil } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -21,8 +22,8 @@ import {
 } from "@/lib/format";
 import { MAX_FOTO_DOCUMENTO_MB, prepararFotoDocumento } from "@/lib/imagen";
 
-import { BirthDateInput, Campo, PhoneInput, UploadArchivo } from "../ui";
-import type { ContextoReserva } from "../use-reserva";
+import { BirthDateInput, Campo, PhoneInput, UploadArchivo, VerificacionCorreo } from "../ui";
+import type { ContextoReserva, DatosReserva } from "../use-reserva";
 
 export interface TitularProps {
   reserva: ContextoReserva;
@@ -124,13 +125,19 @@ export function Titular({
   errorServidor,
   guardando,
 }: TitularProps) {
+  const queryClient = useQueryClient();
   const titularInicial = reserva.pasajeros[0];
+  const correoHabilitado = reserva.config?.correo_habilitado !== false;
   const [formulario, setFormulario] = useState<EstadoFormulario>(() => ({
     ...ESTADO_VACIO,
     nombre: titularInicial?.nombre ?? "",
     tipo_doc: titularInicial?.tipo_doc ?? "V",
     documento: titularInicial?.documento ?? "",
     fecha_nacimiento: titularInicial?.fecha_nacimiento ?? "",
+    telefono: titularInicial?.telefono ?? "",
+    correo: titularInicial?.correo ?? "",
+    contacto_emergencia_nombre: titularInicial?.contacto_emergencia_nombre ?? "",
+    contacto_emergencia_telefono: titularInicial?.contacto_emergencia_telefono ?? "",
   }));
 
   // El servidor devuelve los valores sensibles enmascarados: se muestran en
@@ -147,6 +154,24 @@ export function Titular({
   const [errores, setErrores] = useState<Errores>({});
   const [tocados, setTocados] = useState<Partial<Record<keyof EstadoFormulario, boolean>>>({});
   const [anuncio, setAnuncio] = useState("");
+
+  /**
+   * El correo debe verificarse por OTP antes de avanzar. Si el servidor ya
+   * lo tiene verificado y coincide con el del titular, se respeta al recargar.
+   */
+  const [correoVerificado, setCorreoVerificado] = useState(() => {
+    const verificado = (reserva.correo_verificado ?? "").trim().toLowerCase();
+    const correo = (titularInicial?.correo ?? "").trim().toLowerCase();
+    return verificado !== "" && verificado === correo;
+  });
+
+  // Tras cada guardado el servidor puede marcar el correo como verificado sin
+  // OTP (heredado de una reserva anterior con el mismo documento): sincronizar.
+  useEffect(() => {
+    const verificado = (reserva.correo_verificado ?? "").trim().toLowerCase();
+    const correo = formulario.correo.trim().toLowerCase();
+    if (verificado !== "" && verificado === correo) setCorreoVerificado(true);
+  }, [reserva.correo_verificado, formulario.correo]);
 
   /**
    * Desplaza la vista (con animación suave) a los campos con error y enfoca el
@@ -344,6 +369,8 @@ export function Titular({
       }
       return siguiente;
     });
+    // Cambiar el correo invalida la verificación hecha con el anterior.
+    if (campo === "correo") setCorreoVerificado(false);
     // Una vez que el campo tiene error se revalida al escribir (UX-13).
     if (errores[campo]) {
       setErrores((previos) => ({
@@ -430,10 +457,28 @@ export function Titular({
       return;
     }
 
-    setAnuncio("");
     // Se espera el guardado (incluida la foto) antes de completar el paso:
     // si no, el servidor rechazaría el paso por falta de la foto.
     await Promise.resolve(guardarBorrador());
+
+    // La verificación del correo se evalúa DESPUÉS del guardado: el servidor
+    // pudo heredarla de una reserva anterior (mismo documento+correo) y sin
+    // datos frescos bloquearíamos al cliente sin razón.
+    const fresca = queryClient.getQueryData<DatosReserva>(["reserva", token])?.reserva;
+    const verificadoServidor = (fresca?.correo_verificado ?? "").trim().toLowerCase();
+    const correoActual = formulario.correo.trim().toLowerCase();
+    const yaVerificado =
+      correoVerificado || (verificadoServidor !== "" && verificadoServidor === correoActual);
+
+    if (correoHabilitado && correoActual && !yaVerificado) {
+      const mensaje = "Verifica tu correo electrónico para continuar";
+      setErrores((previos) => ({ ...previos, correo: mensaje }));
+      setAnuncio(`Hay 1 campo por corregir: ${ETIQUETA_CAMPO.correo}: ${mensaje}`);
+      desplazarAErrores(["correo"]);
+      return;
+    }
+
+    setAnuncio("");
     onContinuar();
   };
 
@@ -652,7 +697,11 @@ export function Titular({
       <Campo
         id="titular-correo"
         etiqueta="Correo electrónico"
-        ayuda="Aquí te enviamos la confirmación y tu voucher."
+        ayuda={
+          correoHabilitado
+            ? "Aquí te enviaremos el código de verificación y tu voucher del tour."
+            : "Aquí te enviamos la confirmación y tu voucher."
+        }
         error={error("correo")}
         aviso={sugerenciaCorreo ? `¿Quisiste decir ${sugerenciaCorreo}?` : undefined}
         requerido
@@ -671,6 +720,31 @@ export function Titular({
           />
         )}
       </Campo>
+
+      {correoHabilitado &&
+      formulario.correo.trim() &&
+      isValidEmail(formulario.correo) &&
+      !correoVerificado ? (
+        <VerificacionCorreo
+          key={formulario.correo.trim().toLowerCase()}
+          token={token}
+          email={formulario.correo.trim().toLowerCase()}
+          name={formulario.nombre.trim() || "cliente"}
+          onVerified={() => {
+            setCorreoVerificado(true);
+            // El servidor ya marcó `correo_verificado` en la reserva:
+            // refrescar el contexto para que el estado quede persistido.
+            void queryClient.invalidateQueries({ queryKey: ["reserva", token] });
+          }}
+        />
+      ) : null}
+
+      {correoHabilitado && correoVerificado ? (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+          <CircleCheck className="h-4 w-4" aria-hidden="true" />
+          Correo verificado
+        </p>
+      ) : null}
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="text-base font-bold text-foreground">Contacto de emergencia</h2>

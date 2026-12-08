@@ -30,12 +30,14 @@ import {
 import { addDecimals, edadEn, formatTime, multiplyDecimal, toDecimalString } from "@/lib/format";
 import { esCampoComida } from "@/lib/domain/form-engine";
 import type {
+  AppLog,
   Auditoria,
   CampoDef,
   CodigoError,
   Categoria,
   CategoriasPrecio,
   Configuracion,
+  CorreoLog,
   DetalleError,
   EstadoReserva,
   Exportacion,
@@ -1148,8 +1150,36 @@ const publica: ApiSurface["publica"] = {
     const fotoTitular = guardarFotoDocumento(datos.documento_imagen);
     if (fotoTitular !== undefined) titular.documento_imagen_id = fotoTitular;
 
+    // Si el correo cambia respecto al verificado, la verificación se pierde
+    // — salvo que ese correo ya se haya verificado antes con el mismo
+    // documento en otra reserva (misma regla que el backend).
+    const correoTitular = datos.correo.trim().toLowerCase();
+    if (db().config.correo_habilitado !== false) {
+      if ((r.correo_verificado ?? "").trim().toLowerCase() !== correoTitular) {
+        r.correo_verificado = null;
+        const heredada = db().reservas.some(
+          (otra) =>
+            otra.id !== r.id &&
+            (otra.correo_verificado ?? "").trim().toLowerCase() === correoTitular &&
+            otra.pasajeros.some(
+              (p) =>
+                p.es_titular &&
+                p.tipo_doc === datos.tipo_doc &&
+                p.documento === documento &&
+                ((p as Pasajero & { correo?: string }).correo ?? "").trim().toLowerCase() ===
+                  correoTitular,
+            ),
+        );
+        if (correoTitular && heredada) r.correo_verificado = correoTitular;
+      }
+    }
+
     tocar(r);
-    return { version: r.version, documento_imagen_id: titular.documento_imagen_id ?? null };
+    return {
+      version: r.version,
+      documento_imagen_id: titular.documento_imagen_id ?? null,
+      correo_verificado: r.correo_verificado ?? null,
+    };
   },
 
   async datosPorDocumento(token, body) {
@@ -1192,6 +1222,53 @@ const publica: ApiSurface["publica"] = {
         contacto_emergencia_telefono: (p.contacto_emergencia_telefono as string) ?? null,
       },
     };
+  },
+
+  async solicitarOtp(_token, body) {
+    const email = String(body.email ?? "")
+      .trim()
+      .toLowerCase();
+    if (!email) {
+      throw err(422, "VALIDACION", "Escribe tu correo electrónico.", {
+        detalles: [{ campo: "correo", mensaje: "Escribe tu correo electrónico." }],
+      });
+    }
+    if (db().config.correo_habilitado === false) {
+      throw err(409, "CORREO_DESHABILITADO", "Las funciones de correo están deshabilitadas.");
+    }
+    return {
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      cooldownSeconds: 60,
+      enviado: false,
+      codigo_dev: "123456",
+    };
+  },
+
+  async verificarOtp(token, body) {
+    const email = String(body.email ?? "")
+      .trim()
+      .toLowerCase();
+    const codigo = String(body.codigo ?? "").trim();
+    if (!email || !/^\d{6}$/.test(codigo)) {
+      throw err(422, "VALIDACION", "Escribe el código de 6 dígitos.", {
+        detalles: [{ campo: "correo", mensaje: "Escribe el código de 6 dígitos." }],
+      });
+    }
+    if (db().config.correo_habilitado === false) {
+      throw err(409, "CORREO_DESHABILITADO", "Las funciones de correo están deshabilitadas.");
+    }
+    if (codigo !== "123456") {
+      throw err(422, "OTP_INVALIDO", "El código no es correcto.", {
+        detalles: [{ campo: "correo", mensaje: "El código no es correcto." }],
+      });
+    }
+    // Como el backend: el correo queda verificado en la reserva.
+    const r = buscarReservaPorToken(token);
+    if (r) {
+      r.correo_verificado = email;
+      guardarReserva(r);
+    }
+    return { verificado: true };
   },
 
   async guardarAcompanantes(token, pasajeros, version) {
@@ -1323,6 +1400,16 @@ const publica: ApiSurface["publica"] = {
           campo: "documento_imagen",
           mensaje: "Sube la foto del documento de identidad.",
         });
+      }
+      // El correo del titular debe estar verificado por OTP (como el backend).
+      if (db().config.correo_habilitado !== false) {
+        const correoTitular = (t.correo ?? "").trim().toLowerCase();
+        if (!correoTitular || (r.correo_verificado ?? "").trim().toLowerCase() !== correoTitular) {
+          detalles.push({
+            campo: "correo",
+            mensaje: "Verifica tu correo electrónico para continuar.",
+          });
+        }
       }
     }
 
@@ -2784,8 +2871,34 @@ const admin: ApiSurface["admin"] = {
     return { ok: true };
   },
 
-  async tours() {
-    return db().tours;
+  async tours(params) {
+    const datos = db();
+    const hoy = new Date().toISOString().slice(0, 10);
+    let items = [...datos.tours];
+    if (params?.estado) items = items.filter((t) => t.estado === params.estado);
+    if (params?.tipo) items = items.filter((t) => t.tipo === params.tipo);
+    if (params?.busqueda) {
+      const q = params.busqueda.toLowerCase().trim();
+      items = items.filter(
+        (t) =>
+          t.nombre.toLowerCase().includes(q) || (t.descripcion ?? "").toLowerCase().includes(q),
+      );
+    }
+    const conStats = items.map((t) => {
+      const fechas = datos.fechas.filter((f) => f.tour_id === t.id);
+      const futuras = fechas.filter((f) => f.fecha_salida >= hoy && f.estado === "publicada");
+      return {
+        ...t,
+        salidas_total: fechas.length,
+        salidas_futuras: futuras.length,
+        proxima_salida: futuras.map((f) => f.fecha_salida).sort()[0] ?? null,
+      };
+    });
+    const limite = params?.limite ?? 20;
+    const cursor = params?.cursor ? Number.parseInt(params.cursor, 10) : 0;
+    const pagina = conStats.slice(cursor, cursor + limite);
+    const siguiente = cursor + limite < conStats.length ? String(cursor + limite) : null;
+    return { items: pagina, next_cursor: siguiente, total: conStats.length };
   },
 
   async tour(id) {
@@ -3443,10 +3556,12 @@ const admin: ApiSurface["admin"] = {
 
   async salidas(params) {
     const datos = db();
-    return datos.fechas
+    let filas = datos.fechas
       .filter((f) => (params?.tour_id ? f.tour_id === params.tour_id : true))
       .filter((f) => (params?.mes ? f.fecha_salida.startsWith(params.mes) : true))
-      .sort((a, b) => a.fecha_salida.localeCompare(b.fecha_salida))
+      .filter((f) => (params?.estado ? f.estado === params.estado : true))
+      .filter((f) => (params?.desde ? f.fecha_salida >= params.desde : true))
+      .filter((f) => (params?.hasta ? f.fecha_salida <= params.hasta : true))
       .map((f) => {
         const alertas: string[] = [];
         const libres = f.cupos_total - f.cupos_vendidos - f.cupos_retenidos;
@@ -3457,6 +3572,7 @@ const admin: ApiSurface["admin"] = {
         return {
           fecha_tour_id: f.id,
           tour: datos.tours.find((t) => t.id === f.tour_id)?.nombre ?? "Tour",
+          tour_id: f.tour_id,
           fecha: f.fecha_salida,
           hora: f.hora_salida,
           estado: f.estado,
@@ -3466,6 +3582,20 @@ const admin: ApiSurface["admin"] = {
           alertas,
         };
       });
+    if (params?.busqueda) {
+      const q = params.busqueda.toLowerCase().trim();
+      filas = filas.filter((f) => f.tour.toLowerCase().includes(q));
+    }
+    filas.sort((a, b) =>
+      params?.orden === "desc"
+        ? b.fecha.localeCompare(a.fecha) || b.fecha_tour_id.localeCompare(a.fecha_tour_id)
+        : a.fecha.localeCompare(b.fecha) || a.fecha_tour_id.localeCompare(b.fecha_tour_id),
+    );
+    const limite = params?.limite ?? 25;
+    const cursor = params?.cursor ? Number.parseInt(params.cursor, 10) : 0;
+    const pagina = filas.slice(cursor, cursor + limite);
+    const siguiente = cursor + limite < filas.length ? String(cursor + limite) : null;
+    return { items: pagina, next_cursor: siguiente, total: filas.length };
   },
 
   async salida(id) {
@@ -3541,7 +3671,11 @@ const admin: ApiSurface["admin"] = {
           c.telefono.includes(q),
       );
     }
-    return { items };
+    const limite = params.limite ?? 20;
+    const cursor = params.cursor ? Number.parseInt(params.cursor, 10) : 0;
+    const pagina = items.slice(cursor, cursor + limite);
+    const siguiente = cursor + limite < items.length ? String(cursor + limite) : null;
+    return { items: pagina, next_cursor: siguiente, total: items.length };
   },
 
   async cliente(id) {
@@ -4113,6 +4247,121 @@ const admin: ApiSurface["admin"] = {
     if (params?.usuario_id) items = items.filter((a) => a.usuario_id === params.usuario_id);
     if (params?.accion) items = items.filter((a) => a.accion.includes(params.accion as string));
     return items;
+  },
+
+  async correos(params) {
+    // Logs de ejemplo derivados de las reservas: cada una "envió" su OTP y su
+    // voucher, igual que hace el backend real sobre `email_log`.
+    const datos = db();
+    const items: CorreoLog[] = [];
+    datos.reservas.slice(0, 25).forEach((reserva, indice) => {
+      const titular = reserva.pasajeros.find((p) => p.es_titular);
+      const correo = (titular?.correo ?? "titular@example.com").toLowerCase();
+      const base = Date.now() - indice * 3_600_000;
+      const estados: CorreoLog["estado"][] = ["enviado", "enviado", "en_cola", "fallido"];
+      const estado = estados[indice % estados.length] ?? "enviado";
+      items.push(
+        {
+          id: `correo_otp_${indice}`,
+          fecha: new Date(base - 60_000).toISOString(),
+          reserva_id: reserva.id,
+          plantilla: "otp",
+          destinatario: correo,
+          asunto: "482913 es tu código de verificación",
+          estado: "enviado",
+          proveedor_msg_id: `msg_demo_${indice}`,
+          error: null,
+        },
+        {
+          id: `correo_vou_${indice}`,
+          fecha: new Date(base).toISOString(),
+          reserva_id: reserva.id,
+          plantilla: "voucher",
+          destinatario: correo,
+          asunto: `Tu voucher ${reserva.codigo} - ${reserva.tour_nombre ?? "Tour"}`,
+          estado,
+          proveedor_msg_id: estado === "enviado" ? `msg_demo_v${indice}` : null,
+          error: estado === "fallido" ? "Resend 500 (demo)" : null,
+        },
+      );
+    });
+    items.sort((a, b) => b.fecha.localeCompare(a.fecha));
+    let filtrados = items;
+    if (params?.estado) filtrados = filtrados.filter((c) => c.estado === params.estado);
+    if (params?.plantilla) filtrados = filtrados.filter((c) => c.plantilla === params.plantilla);
+    if (params?.destinatario) {
+      const q = params.destinatario.toLowerCase();
+      filtrados = filtrados.filter(
+        (c) =>
+          c.destinatario.toLowerCase().includes(q) || (c.asunto ?? "").toLowerCase().includes(q),
+      );
+    }
+    if (params?.reserva_id) filtrados = filtrados.filter((c) => c.reserva_id === params.reserva_id);
+    return filtrados.slice(0, 200);
+  },
+
+  async logs(params) {
+    // Logs de ejemplo: errores y warnings ficticios para la demo del panel.
+    const items: AppLog[] = [
+      {
+        id: "1",
+        fecha: new Date(Date.now() - 45 * 60_000).toISOString(),
+        nivel: "error",
+        status_code: 500,
+        codigo: "ERROR_INTERNO",
+        mensaje: "duplicate key value violates unique constraint (demo)",
+        stack:
+          "Error: duplicate key value violates unique constraint\n    at Object.<anonymous> (/app/dist/modules/reservas/reservas.service.js:120:15)",
+        request_id: "req_demo_001",
+        metodo: "POST",
+        ruta: "/api/v1/reservas",
+        usuario_id: null,
+        ip: "186.10.20.30",
+      },
+      {
+        id: "2",
+        fecha: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+        nivel: "warn",
+        status_code: 429,
+        codigo: "DEMASIADAS_SOLICITUDES",
+        mensaje: "Demasiados intentos. Espera un momento antes de volver a intentarlo.",
+        stack: null,
+        request_id: "req_demo_002",
+        metodo: "POST",
+        ruta: "/api/v1/auth/login",
+        usuario_id: null,
+        ip: "186.10.20.31",
+      },
+      {
+        id: "3",
+        fecha: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+        nivel: "warn",
+        status_code: null,
+        codigo: "OUTBOX_FALLO",
+        mensaje: "Outbox #42 (voucher.generar) falló: Resend 500 (demo)",
+        stack: null,
+        request_id: null,
+        metodo: "JOB",
+        ruta: "jobs/outbox",
+        usuario_id: null,
+        ip: null,
+      },
+    ];
+    let filtrados = items;
+    if (params?.nivel === "error" || params?.nivel === "warn") {
+      filtrados = filtrados.filter((l) => l.nivel === params.nivel);
+    }
+    if (params?.codigo) filtrados = filtrados.filter((l) => l.codigo === params.codigo);
+    if (params?.request_id) {
+      filtrados = filtrados.filter((l) => l.request_id === params.request_id);
+    }
+    if (params?.q) {
+      const q = params.q.toLowerCase();
+      filtrados = filtrados.filter(
+        (l) => l.mensaje.toLowerCase().includes(q) || (l.ruta ?? "").toLowerCase().includes(q),
+      );
+    }
+    return filtrados;
   },
 };
 

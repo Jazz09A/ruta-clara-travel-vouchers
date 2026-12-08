@@ -150,10 +150,6 @@ export function PanelVoucher({
       </div>
 
       {motivoBloqueo ? <p className="text-xs text-muted-foreground">{motivoBloqueo}</p> : null}
-
-      <p className="font-mono text-[11px] text-muted-foreground">
-        {`token de verificación ${voucher.verif_token}`}
-      </p>
     </section>
   );
 }

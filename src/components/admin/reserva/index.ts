@@ -19,11 +19,6 @@ export {
 export { PanelPagosReserva, type PanelPagosReservaProps } from "./PanelPagosReserva";
 export { PanelFirma, type PanelFirmaProps } from "./PanelFirma";
 export { PanelVoucher, type PanelVoucherProps } from "./PanelVoucher";
-export {
-  LineaTiempoReserva,
-  humanizarAccion,
-  type LineaTiempoReservaProps,
-} from "./LineaTiempoReserva";
 export { PanelNotas, type PanelNotasProps } from "./PanelNotas";
 export { DialogoMotivo, type DialogoMotivoProps } from "./DialogoMotivo";
 export { DialogoRevelarDato, type DialogoRevelarDatoProps } from "./DialogoRevelarDato";
