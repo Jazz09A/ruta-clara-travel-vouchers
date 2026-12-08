@@ -127,6 +127,7 @@ export function Titular({
 }: TitularProps) {
   const queryClient = useQueryClient();
   const titularInicial = reserva.pasajeros[0];
+  const correoHabilitado = reserva.config?.correo_habilitado !== false;
   const [formulario, setFormulario] = useState<EstadoFormulario>(() => ({
     ...ESTADO_VACIO,
     nombre: titularInicial?.nombre ?? "",
@@ -469,7 +470,7 @@ export function Titular({
     const yaVerificado =
       correoVerificado || (verificadoServidor !== "" && verificadoServidor === correoActual);
 
-    if (correoActual && !yaVerificado) {
+    if (correoHabilitado && correoActual && !yaVerificado) {
       const mensaje = "Verifica tu correo electrónico para continuar";
       setErrores((previos) => ({ ...previos, correo: mensaje }));
       setAnuncio(`Hay 1 campo por corregir: ${ETIQUETA_CAMPO.correo}: ${mensaje}`);
@@ -696,7 +697,11 @@ export function Titular({
       <Campo
         id="titular-correo"
         etiqueta="Correo electrónico"
-        ayuda="Aquí te enviaremos el código de verificación y tu voucher del tour."
+        ayuda={
+          correoHabilitado
+            ? "Aquí te enviaremos el código de verificación y tu voucher del tour."
+            : "Aquí te enviamos la confirmación y tu voucher."
+        }
         error={error("correo")}
         aviso={sugerenciaCorreo ? `¿Quisiste decir ${sugerenciaCorreo}?` : undefined}
         requerido
@@ -716,7 +721,10 @@ export function Titular({
         )}
       </Campo>
 
-      {formulario.correo.trim() && isValidEmail(formulario.correo) && !correoVerificado ? (
+      {correoHabilitado &&
+      formulario.correo.trim() &&
+      isValidEmail(formulario.correo) &&
+      !correoVerificado ? (
         <VerificacionCorreo
           key={formulario.correo.trim().toLowerCase()}
           token={token}
@@ -731,7 +739,7 @@ export function Titular({
         />
       ) : null}
 
-      {correoVerificado ? (
+      {correoHabilitado && correoVerificado ? (
         <p className="flex items-center gap-1.5 text-sm font-medium text-success">
           <CircleCheck className="h-4 w-4" aria-hidden="true" />
           Correo verificado

@@ -13,7 +13,10 @@ const TOKEN = "tok-test";
  * verificado antes), la UI no pide el OTP y el paso puede completarse.
  */
 
-function hacerReserva(correoVerificado: string | null): ContextoReserva {
+function hacerReserva(
+  correoVerificado: string | null,
+  correoHabilitado?: boolean,
+): ContextoReserva {
   return {
     pasajeros: [
       {
@@ -33,6 +36,7 @@ function hacerReserva(correoVerificado: string | null): ContextoReserva {
       },
     ],
     correo_verificado: correoVerificado,
+    config: correoHabilitado === undefined ? undefined : { correo_habilitado: correoHabilitado },
   } as unknown as ContextoReserva;
 }
 
@@ -46,10 +50,11 @@ interface Harness {
 
 function montar(opts: {
   correoVerificado?: string | null;
+  correoHabilitado?: boolean;
   alGuardar?: (queryClient: QueryClient) => void;
 }): Harness {
   const queryClient = new QueryClient();
-  const reserva = hacerReserva(opts.correoVerificado ?? null);
+  const reserva = hacerReserva(opts.correoVerificado ?? null, opts.correoHabilitado);
   queryClient.setQueryData(["reserva", TOKEN], { reserva });
 
   const onContinuar = vi.fn();
@@ -138,5 +143,19 @@ describe("Titular — verificación de correo heredada", () => {
       ).toBeGreaterThan(0),
     );
     expect(harness.onContinuar).not.toHaveBeenCalled();
+  });
+
+  it("con correo deshabilitado no pide OTP ni bloquea el avance", async () => {
+    const harness = montar({ correoVerificado: null, correoHabilitado: false });
+
+    expect(screen.queryByRole("button", { name: "Enviar código" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Correo verificado")).not.toBeInTheDocument();
+
+    harness.continuar();
+
+    await waitFor(() => expect(harness.onContinuar).toHaveBeenCalled());
+    expect(
+      screen.queryByText(/Verifica tu correo electrónico para continuar/),
+    ).not.toBeInTheDocument();
   });
 });

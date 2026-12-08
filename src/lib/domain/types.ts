@@ -733,6 +733,11 @@ export interface Configuracion {
    * desde la reserva. El flujo de reporte queda guardado por si se reactiva.
    */
   reporte_pago_cliente?: boolean | undefined;
+  /**
+   * Interruptor del correo transaccional (OTP y vouchers). Ausente en
+   * backends antiguos equivale a activo para no romper despliegues.
+   */
+  correo_habilitado?: boolean | undefined;
 }
 
 export interface CodigoPromocional {
@@ -901,6 +906,7 @@ export type CodigoError =
   | "SETUP_YA_COMPLETADO"
   /** El paso titular exige el correo verificado por OTP. */
   | "CORREO_NO_VERIFICADO"
+  | "CORREO_DESHABILITADO"
   | "CORREO_NO_ENVIADO"
   | "CORREO_NO_CONFIGURADO"
   | "OTP_COOLDOWN"
