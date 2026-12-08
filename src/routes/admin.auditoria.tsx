@@ -23,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import type { Auditoria, CorreoLog } from "@/lib/domain/types";
+import type { AppLog, Auditoria, CorreoLog } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/auditoria")({
@@ -62,9 +62,15 @@ const PLANTILLAS_CORREO = [
   { id: "voucher", label: "Voucher" },
 ];
 
+const NIVELES_LOG = [
+  { id: "", label: "Todos los niveles" },
+  { id: "error", label: "Errores" },
+  { id: "warn", label: "Warnings" },
+];
+
 function AuditoriaPage() {
-  // Los logs de correo son datos sensibles de monitoreo: solo superadmin.
-  const puedeVerCorreos = usePermiso("auditoria.ver");
+  // Auditoría, correos y logs son monitoreo sensible: solo superadmin.
+  const puedeVerMonitoreo = usePermiso("auditoria.ver");
 
   return (
     <AdminShell
@@ -76,9 +82,14 @@ function AuditoriaPage() {
           <TabsTrigger value="auditoria" className="min-h-11">
             Auditoría
           </TabsTrigger>
-          {puedeVerCorreos ? (
+          {puedeVerMonitoreo ? (
             <TabsTrigger value="correos" className="min-h-11">
               Correos
+            </TabsTrigger>
+          ) : null}
+          {puedeVerMonitoreo ? (
+            <TabsTrigger value="logs" className="min-h-11">
+              Logs
             </TabsTrigger>
           ) : null}
         </TabsList>
@@ -87,9 +98,15 @@ function AuditoriaPage() {
           <PanelAuditoria />
         </TabsContent>
 
-        {puedeVerCorreos ? (
+        {puedeVerMonitoreo ? (
           <TabsContent value="correos">
             <PanelCorreos />
+          </TabsContent>
+        ) : null}
+
+        {puedeVerMonitoreo ? (
+          <TabsContent value="logs">
+            <PanelLogs />
           </TabsContent>
         ) : null}
       </Tabs>
@@ -374,6 +391,132 @@ function PanelCorreos() {
 }
 
 // ---------------------------------------------------------------------------
+// Pestaña: logs (errores y warnings internos, solo superadmin)
+// ---------------------------------------------------------------------------
+
+function PanelLogs() {
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const [nivelSeleccionado, setNivelSeleccionado] = useState("");
+
+  const busquedaDebounced = useDeferredValue(busqueda);
+
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["admin", "logs", nivelSeleccionado],
+    queryFn: () => api.admin.logs({ nivel: nivelSeleccionado || undefined }),
+  });
+
+  const logs = (data ?? []).filter((l) => {
+    if (!busquedaDebounced) return true;
+    const q = busquedaDebounced.toLowerCase();
+    return [l.mensaje, l.ruta, l.codigo, l.request_id, l.metodo]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
+  });
+
+  const filtrosActivos = nivelSeleccionado !== "" ? 1 : 0;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-sm text-muted-foreground">
+        Errores y advertencias internos de la API y los trabajos en segundo plano. Los más recientes
+        primero.
+      </p>
+
+      {/* Barra de búsqueda y filtros */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Buscar por mensaje, ruta, código o request id..."
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </div>
+        <button
+          onClick={() => setFiltrosAbiertos(true)}
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-input bg-background px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+        >
+          <Filter className="h-4 w-4" aria-hidden="true" />
+          Filtros{filtrosActivos > 0 ? ` (${filtrosActivos})` : ""}
+        </button>
+      </div>
+
+      {/* Tabla de logs */}
+      <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border bg-muted/50">
+              <tr>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Fecha</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Nivel</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">HTTP</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Código</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Endpoint</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Mensaje</th>
+                <th className="px-4 py-3 text-left font-semibold text-foreground">Request</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isPending && <FilasSkeleton columnas={7} />}
+              {isError && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                    No pudimos cargar los logs.
+                  </td>
+                </tr>
+              )}
+              {!isPending && !isError && logs.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                    No hay registros con los filtros actuales.
+                  </td>
+                </tr>
+              )}
+              {logs.map((log) => (
+                <FilaLog key={log.id} log={log} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Panel de filtros */}
+      <SheetBottom
+        titulo="Filtros"
+        abierto={filtrosAbiertos}
+        onAbiertoCambia={(abiertoHojita) => {
+          if (!abiertoHojita) setFiltrosAbiertos(false);
+        }}
+      >
+        <div className="space-y-4 p-4">
+          <Campo
+            label="Nivel"
+            type="select"
+            value={nivelSeleccionado}
+            onChange={(e) => setNivelSeleccionado(e.target.value)}
+          >
+            {NIVELES_LOG.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.label}
+              </option>
+            ))}
+          </Campo>
+          <button
+            onClick={() => setFiltrosAbiertos(false)}
+            className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Aplicar filtros
+          </button>
+        </div>
+      </SheetBottom>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Piezas compartidas
 // ---------------------------------------------------------------------------
 
@@ -546,6 +689,57 @@ function FilaCorreo({ correo }: { correo: CorreoLog }) {
           <span className="text-muted-foreground">—</span>
         )}
       </td>
+    </tr>
+  );
+}
+
+const NIVEL_LOG: Record<string, { etiqueta: string; tono: TonoEstado; icono: LucideIcon }> = {
+  error: { etiqueta: "Error", tono: "peligro", icono: XCircle },
+  warn: { etiqueta: "Warning", tono: "aviso", icono: AlertTriangle },
+};
+
+function FilaLog({ log }: { log: AppLog }) {
+  const nivel = NIVEL_LOG[log.nivel] ?? NIVEL_LOG["warn"]!;
+
+  return (
+    <tr className="border-b border-border hover:bg-muted/30">
+      <td className="px-4 py-3 text-muted-foreground" title={formatDateTime(log.fecha)}>
+        {formatRelative(log.fecha)}
+      </td>
+      <td className="px-4 py-3">
+        <BadgeEstado
+          estado={log.nivel}
+          etiqueta={nivel.etiqueta}
+          tono={nivel.tono}
+          icono={nivel.icono}
+        />
+      </td>
+      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+        {log.status_code ?? "—"}
+      </td>
+      <td className="px-4 py-3 font-mono text-xs text-foreground">{log.codigo ?? "—"}</td>
+      <td className="px-4 py-3">
+        <span className="font-mono text-xs text-muted-foreground">
+          {log.metodo ? `${log.metodo} ` : ""}
+          {log.ruta ?? "—"}
+        </span>
+      </td>
+      <td className="max-w-md px-4 py-3">
+        <p className="truncate text-foreground" title={log.mensaje}>
+          {log.mensaje}
+        </p>
+        {log.stack ? (
+          <details className="mt-1">
+            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+              stack
+            </summary>
+            <pre className="mt-1 max-h-40 overflow-auto rounded-lg bg-muted p-2 text-[11px] leading-4 text-muted-foreground">
+              {log.stack}
+            </pre>
+          </details>
+        ) : null}
+      </td>
+      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{log.request_id ?? "—"}</td>
     </tr>
   );
 }

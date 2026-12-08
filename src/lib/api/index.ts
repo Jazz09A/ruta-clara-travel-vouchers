@@ -842,6 +842,15 @@ const admin = {
     reserva_id?: string;
   }) => peticion("/auditoria/correos", { admin: true }, queryParams({ ...params })),
 
+  logs: (params?: {
+    nivel?: string;
+    codigo?: string;
+    request_id?: string;
+    desde?: string;
+    hasta?: string;
+    q?: string;
+  }) => peticion("/auditoria/logs", { admin: true }, queryParams({ ...params })),
+
   // ── vouchers (admin) ───────────────────────────────────────────────
   vouchers: async (reservaId: string) => {
     const rows = await peticion<Record<string, unknown>[]>(`/reservas/${reservaId}/vouchers`, {

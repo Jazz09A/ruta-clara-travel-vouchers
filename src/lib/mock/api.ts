@@ -30,6 +30,7 @@ import {
 import { addDecimals, edadEn, formatTime, multiplyDecimal, toDecimalString } from "@/lib/format";
 import { esCampoComida } from "@/lib/domain/form-engine";
 import type {
+  AppLog,
   Auditoria,
   CampoDef,
   CodigoError,
@@ -4297,6 +4298,70 @@ const admin: ApiSurface["admin"] = {
     }
     if (params?.reserva_id) filtrados = filtrados.filter((c) => c.reserva_id === params.reserva_id);
     return filtrados.slice(0, 200);
+  },
+
+  async logs(params) {
+    // Logs de ejemplo: errores y warnings ficticios para la demo del panel.
+    const items: AppLog[] = [
+      {
+        id: "1",
+        fecha: new Date(Date.now() - 45 * 60_000).toISOString(),
+        nivel: "error",
+        status_code: 500,
+        codigo: "ERROR_INTERNO",
+        mensaje: "duplicate key value violates unique constraint (demo)",
+        stack:
+          "Error: duplicate key value violates unique constraint\n    at Object.<anonymous> (/app/dist/modules/reservas/reservas.service.js:120:15)",
+        request_id: "req_demo_001",
+        metodo: "POST",
+        ruta: "/api/v1/reservas",
+        usuario_id: null,
+        ip: "186.10.20.30",
+      },
+      {
+        id: "2",
+        fecha: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+        nivel: "warn",
+        status_code: 429,
+        codigo: "DEMASIADAS_SOLICITUDES",
+        mensaje: "Demasiados intentos. Espera un momento antes de volver a intentarlo.",
+        stack: null,
+        request_id: "req_demo_002",
+        metodo: "POST",
+        ruta: "/api/v1/auth/login",
+        usuario_id: null,
+        ip: "186.10.20.31",
+      },
+      {
+        id: "3",
+        fecha: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+        nivel: "warn",
+        status_code: null,
+        codigo: "OUTBOX_FALLO",
+        mensaje: "Outbox #42 (voucher.generar) falló: Resend 500 (demo)",
+        stack: null,
+        request_id: null,
+        metodo: "JOB",
+        ruta: "jobs/outbox",
+        usuario_id: null,
+        ip: null,
+      },
+    ];
+    let filtrados = items;
+    if (params?.nivel === "error" || params?.nivel === "warn") {
+      filtrados = filtrados.filter((l) => l.nivel === params.nivel);
+    }
+    if (params?.codigo) filtrados = filtrados.filter((l) => l.codigo === params.codigo);
+    if (params?.request_id) {
+      filtrados = filtrados.filter((l) => l.request_id === params.request_id);
+    }
+    if (params?.q) {
+      const q = params.q.toLowerCase();
+      filtrados = filtrados.filter(
+        (l) => l.mensaje.toLowerCase().includes(q) || (l.ruta ?? "").toLowerCase().includes(q),
+      );
+    }
+    return filtrados;
   },
 };
 
