@@ -30,10 +30,6 @@ const TITULAR = {
   doc: "20345678",
   año: "1990",
   tel: "4121234567",
-  // Único por corrida: si el correo ya se verificó antes con el mismo
-  // documento, el servidor hereda la verificación y el paso de OTP no se
-  // muestra en la UI (es el comportamiento correcto en producción).
-  correo: `maria.e2e.${Date.now()}@test.ve`,
 };
 const ACOMPANANTE = { nombre: "Pedro Niño Test", doc: "80123456", año: "2018", tel: "4141234567" };
 /** Menor de 5 años: viaja gratis (sin costo, en piernas de su representante). */
@@ -64,6 +60,9 @@ test("flujo completo: enlace → registro → pago → validación → voucher",
 }, testInfo) => {
   const referenciaInterna = `E2E ${testInfo.project.name} ${Date.now()}`;
   const referenciaPago = `E2E-${testInfo.project.name.slice(0, 4).toUpperCase()}-${Date.now()}`;
+  // Único por proyecto: si el correo ya se verificó, el servidor hereda la
+  // verificación y el paso de OTP no se muestra (correcto en producción).
+  const correo = `maria.e2e.${testInfo.project.name}.${Date.now()}@test.ve`;
   let token = "";
   let codigoReserva = "";
 
@@ -142,7 +141,7 @@ test("flujo completo: enlace → registro → pago → validación → voucher",
     await page.getByLabel("Número de documento").fill(TITULAR.doc);
     await elegirFechaNacimiento(page, page, "10", "Junio", TITULAR.año);
     await page.getByLabel("Teléfono (WhatsApp)").fill(TITULAR.tel);
-    await page.getByLabel("Correo electrónico").fill(TITULAR.correo);
+    await page.getByLabel("Correo electrónico").fill(correo);
 
     // Verificación del correo por OTP: el backend en dev/staging responde con
     // `codigo_dev` (OTP_DEV_ECHO) y la UI lo muestra para poder probar el flujo
