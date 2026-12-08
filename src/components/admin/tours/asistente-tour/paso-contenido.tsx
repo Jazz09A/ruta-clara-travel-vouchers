@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { Campo } from "@/components/admin/ui/campo";
+import { EjemploIncluye } from "@/components/admin/tours/ejemplo-incluye";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,7 +13,12 @@ export interface PropsPasoContenido {
   onChange: (documento: DocumentoTour) => void;
 }
 
-/** Convierte un texto multilínea en una lista sin líneas vacías. */
+/** Mantiene el texto tal cual se escribe: permite espacios y saltos de línea. */
+function textoALineas(texto: string): string[] {
+  return texto.split("\n");
+}
+
+/** Normaliza al salir del campo: sin espacios sobrantes ni líneas vacías. */
 function lineasALista(texto: string): string[] {
   return texto
     .split("\n")
@@ -57,10 +63,7 @@ export function PasoContenido({ documento, onChange }: PropsPasoContenido) {
         ) : (
           <ul className="space-y-2">
             {documento.itinerario.map((bloque, indice) => (
-              <li
-                key={`${indice}-${bloque.titulo}`}
-                className="grid gap-2 sm:grid-cols-[6rem_1fr_1fr_auto]"
-              >
+              <li key={`bloque-${indice}`} className="grid gap-2 sm:grid-cols-[6rem_1fr_1fr_auto]">
                 <Input
                   aria-label={`Hora del bloque ${indice + 1}`}
                   type="time"
@@ -120,12 +123,16 @@ export function PasoContenido({ documento, onChange }: PropsPasoContenido) {
         ayuda="Una línea por elemento. En las estadías se escribe «Día 1: …» y el día se muestra en negrita."
       >
         {(props) => (
-          <Textarea
-            {...props}
-            rows={5}
-            value={documento.incluye.join("\n")}
-            onChange={(evento) => cambiar({ incluye: lineasALista(evento.target.value) })}
-          />
+          <>
+            <Textarea
+              {...props}
+              rows={5}
+              value={documento.incluye.join("\n")}
+              onChange={(evento) => cambiar({ incluye: textoALineas(evento.target.value) })}
+              onBlur={(evento) => cambiar({ incluye: lineasALista(evento.target.value) })}
+            />
+            <EjemploIncluye />
+          </>
         )}
       </Campo>
 
@@ -139,7 +146,8 @@ export function PasoContenido({ documento, onChange }: PropsPasoContenido) {
             {...props}
             rows={3}
             value={documento.no_incluye.join("\n")}
-            onChange={(evento) => cambiar({ no_incluye: lineasALista(evento.target.value) })}
+            onChange={(evento) => cambiar({ no_incluye: textoALineas(evento.target.value) })}
+            onBlur={(evento) => cambiar({ no_incluye: lineasALista(evento.target.value) })}
           />
         )}
       </Campo>
@@ -154,7 +162,8 @@ export function PasoContenido({ documento, onChange }: PropsPasoContenido) {
             {...props}
             rows={3}
             value={documento.notas.join("\n")}
-            onChange={(evento) => cambiar({ notas: lineasALista(evento.target.value) })}
+            onChange={(evento) => cambiar({ notas: textoALineas(evento.target.value) })}
+            onBlur={(evento) => cambiar({ notas: lineasALista(evento.target.value) })}
           />
         )}
       </Campo>

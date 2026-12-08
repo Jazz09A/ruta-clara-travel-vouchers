@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 
 import { Campo } from "@/components/admin/ui/campo";
+import { EjemploIncluye } from "@/components/admin/tours/ejemplo-incluye";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,6 +34,11 @@ export interface EditorTourProps {
   guardandoPuntos?: boolean;
   /** Familias ya usadas en el catálogo (sugerencias). */
   familias?: string[];
+}
+
+/** Mantiene el texto tal cual se escribe: permite espacios y saltos de línea. */
+function textoALineas(texto: string): string[] {
+  return texto.split("\n");
 }
 
 /** Convierte un texto multilínea en una lista de elementos sin vacíos. */
@@ -240,10 +246,7 @@ export function EditorTour({
 
         <ul className="space-y-2">
           {tour.itinerario.map((bloque, indice) => (
-            <li
-              key={`${bloque.hora}-${indice}`}
-              className="grid gap-2 sm:grid-cols-[6rem_1fr_1fr_auto]"
-            >
+            <li key={`bloque-${indice}`} className="grid gap-2 sm:grid-cols-[6rem_1fr_1fr_auto]">
               <Input
                 aria-label={`Hora del bloque ${indice + 1}`}
                 type="time"
@@ -330,13 +333,19 @@ export function EditorTour({
         ayuda="Una línea por elemento. En las estadías se escribe «Día 1: …»."
       >
         {(props) => (
-          <Textarea
-            {...props}
-            rows={4}
-            value={tour.incluye.join("\n")}
-            readOnly={deshabilitado}
-            onChange={(evento) => onChange({ ...tour, incluye: lineasALista(evento.target.value) })}
-          />
+          <>
+            <Textarea
+              {...props}
+              rows={4}
+              value={tour.incluye.join("\n")}
+              readOnly={deshabilitado}
+              onChange={(evento) =>
+                onChange({ ...tour, incluye: textoALineas(evento.target.value) })
+              }
+              onBlur={(evento) => onChange({ ...tour, incluye: lineasALista(evento.target.value) })}
+            />
+            <EjemploIncluye />
+          </>
         )}
       </Campo>
 
@@ -352,6 +361,9 @@ export function EditorTour({
             value={tour.no_incluye.join("\n")}
             readOnly={deshabilitado}
             onChange={(evento) =>
+              onChange({ ...tour, no_incluye: textoALineas(evento.target.value) })
+            }
+            onBlur={(evento) =>
               onChange({ ...tour, no_incluye: lineasALista(evento.target.value) })
             }
           />
@@ -369,7 +381,8 @@ export function EditorTour({
             rows={3}
             value={(tour.notas ?? []).join("\n")}
             readOnly={deshabilitado}
-            onChange={(evento) => onChange({ ...tour, notas: lineasALista(evento.target.value) })}
+            onChange={(evento) => onChange({ ...tour, notas: textoALineas(evento.target.value) })}
+            onBlur={(evento) => onChange({ ...tour, notas: lineasALista(evento.target.value) })}
           />
         )}
       </Campo>
@@ -386,8 +399,9 @@ export function EditorTour({
             value={tour.imagenes.join("\n")}
             readOnly={deshabilitado}
             onChange={(evento) =>
-              onChange({ ...tour, imagenes: lineasALista(evento.target.value) })
+              onChange({ ...tour, imagenes: textoALineas(evento.target.value) })
             }
+            onBlur={(evento) => onChange({ ...tour, imagenes: lineasALista(evento.target.value) })}
           />
         )}
       </Campo>
