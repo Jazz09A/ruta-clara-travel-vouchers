@@ -1,16 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
-import { Plus, Search, Filter, Clock, AlertTriangle, Calendar, Users } from "lucide-react";
+import { Plus, Search, Filter, Clock, AlertTriangle, Calendar, Users, Cake } from "lucide-react";
 import { BadgeEstado } from "@/components/admin/BadgeEstado";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { SheetBottom } from "@/components/admin/SheetBottom";
 import { Campo } from "@/components/admin/Campo";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { formatDate, formatTime, formatCountdown } from "@/lib/format";
-import type { EstadoPago, EstadoReserva, Reserva } from "@/lib/domain/types";
+import { formatDate, formatTime, formatCountdown, formatCumpleanosDias } from "@/lib/format";
+import type { EstadoPago, EstadoReserva, FechaTour, Reserva, Tour } from "@/lib/domain/types";
 
 export const Route = createFileRoute("/admin/reservas/")({
   head: () => ({
@@ -51,21 +53,72 @@ function Reservas() {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [estadoSeleccionado, setEstadoSeleccionado] = useState<EstadoReserva | "">("");
   const [pagoSeleccionado, setPagoSeleccionado] = useState<EstadoPago | "">("");
+  const [tourSeleccionado, setTourSeleccionado] = useState("");
+  const [fechaSeleccionada, setFechaSeleccionada] = useState("");
+  const [porExpirar, setPorExpirar] = useState(false);
+  const [requiereAccion, setRequiereAccion] = useState(false);
 
   const busquedaDebounced = useDeferredValue(busqueda);
 
+  const { data: tours } = useQuery({
+    queryKey: ["admin", "tours"],
+    queryFn: () => api.admin.tours(),
+    staleTime: 60_000,
+  });
+
+  const { data: fechasTour } = useQuery({
+    queryKey: ["admin", "fechas", tourSeleccionado],
+    queryFn: () => api.admin.fechas(tourSeleccionado) as Promise<FechaTour[]>,
+    enabled: Boolean(tourSeleccionado),
+  });
+
   const { data, isPending, isError } = useQuery({
-    queryKey: ["admin", "reservas", busquedaDebounced, estadoSeleccionado, pagoSeleccionado],
+    queryKey: [
+      "admin",
+      "reservas",
+      busquedaDebounced,
+      estadoSeleccionado,
+      pagoSeleccionado,
+      tourSeleccionado,
+      fechaSeleccionada,
+      porExpirar,
+      requiereAccion,
+    ],
     queryFn: () =>
       api.admin.reservas({
         busqueda: busquedaDebounced || undefined,
         estado: estadoSeleccionado || undefined,
         estado_pago: pagoSeleccionado || undefined,
+        tour_id: tourSeleccionado || undefined,
+        fecha_tour_id: fechaSeleccionada || undefined,
+        por_expirar: porExpirar || undefined,
+        requiere_accion: requiereAccion || undefined,
         limite: 100,
       }),
   });
 
   const reservas = data?.items ?? [];
+  const listaTours = Array.isArray(tours)
+    ? tours
+    : ((tours as unknown as { items?: Tour[] } | undefined)?.items ?? []);
+  const listaFechas = Array.isArray(fechasTour) ? fechasTour : [];
+  const filtrosActivos = [
+    estadoSeleccionado,
+    pagoSeleccionado,
+    tourSeleccionado,
+    fechaSeleccionada,
+    porExpirar,
+    requiereAccion,
+  ].filter(Boolean).length;
+
+  const limpiarFiltros = () => {
+    setEstadoSeleccionado("");
+    setPagoSeleccionado("");
+    setTourSeleccionado("");
+    setFechaSeleccionada("");
+    setPorExpirar(false);
+    setRequiereAccion(false);
+  };
 
   return (
     <AdminShell
@@ -79,6 +132,11 @@ function Reservas() {
           >
             <Filter className="h-4 w-4" aria-hidden="true" />
             Filtros
+            {filtrosActivos > 0 ? (
+              <span className="rounded-full bg-primary px-1.5 py-0.5 text-xs font-bold text-primary-foreground">
+                {filtrosActivos}
+              </span>
+            ) : null}
           </button>
 
           <Link
@@ -166,6 +224,55 @@ function Reservas() {
           }}
         >
           <div className="space-y-4 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-foreground">
+                {filtrosActivos > 0 ? `${filtrosActivos} filtros activos` : "Sin filtros activos"}
+              </p>
+              {filtrosActivos > 0 ? (
+                <button
+                  type="button"
+                  onClick={limpiarFiltros}
+                  className="text-sm font-semibold text-primary hover:underline"
+                >
+                  Limpiar
+                </button>
+              ) : null}
+            </div>
+
+            <Campo
+              label="Tour"
+              type="select"
+              value={tourSeleccionado}
+              onChange={(e) => {
+                setTourSeleccionado(e.target.value);
+                setFechaSeleccionada("");
+              }}
+            >
+              <option value="">Todos los tours</option>
+              {listaTours.map((tour) => (
+                <option key={tour.id} value={tour.id}>
+                  {tour.nombre}
+                </option>
+              ))}
+            </Campo>
+
+            <Campo
+              label="Salida"
+              type="select"
+              value={fechaSeleccionada}
+              disabled={!tourSeleccionado}
+              onChange={(e) => setFechaSeleccionada(e.target.value)}
+            >
+              <option value="">
+                {tourSeleccionado ? "Todas las salidas" : "Elige un tour primero"}
+              </option>
+              {listaFechas.map((fecha) => (
+                <option key={fecha.id} value={fecha.id}>
+                  {formatDate(fecha.fecha_salida)} · {formatTime(fecha.hora_salida)}
+                </option>
+              ))}
+            </Campo>
+
             <Campo
               label="Estado de la reserva"
               type="select"
@@ -179,6 +286,7 @@ function Reservas() {
                 </option>
               ))}
             </Campo>
+
             <Campo
               label="Estado de pago"
               type="select"
@@ -192,11 +300,35 @@ function Reservas() {
                 </option>
               ))}
             </Campo>
+
+            <div className="space-y-3 rounded-xl border border-border p-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="filtro-por-expirar"
+                  checked={porExpirar}
+                  onCheckedChange={(valor) => setPorExpirar(valor === true)}
+                />
+                <Label htmlFor="filtro-por-expirar" className="text-sm font-normal">
+                  Por expirar (próximas 48 h)
+                </Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="filtro-requiere-accion"
+                  checked={requiereAccion}
+                  onCheckedChange={(valor) => setRequiereAccion(valor === true)}
+                />
+                <Label htmlFor="filtro-requiere-accion" className="text-sm font-normal">
+                  Requiere acción
+                </Label>
+              </div>
+            </div>
+
             <button
               onClick={() => setFiltrosAbiertos(false)}
               className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              Aplicar filtros
+              Ver resultados
             </button>
           </div>
         </SheetBottom>
@@ -236,6 +368,10 @@ function alertaDe(reserva: Reserva): string | null {
 function TarjetaReserva({ reserva }: { reserva: Reserva }) {
   const alerta = alertaDe(reserva);
   const saldo = Number(reserva.saldo_usd ?? 0);
+  const cumpleanos = reserva.cumpleanos ?? [];
+  const detalleCumpleanos = cumpleanos
+    .map((c) => `${c.nombre}: ${formatCumpleanosDias(c.dias)}`)
+    .join(" · ");
 
   return (
     <Link
@@ -271,6 +407,12 @@ function TarjetaReserva({ reserva }: { reserva: Reserva }) {
               {reserva.pasajeros?.length ?? 0} pax
             </span>
           </div>
+          {cumpleanos.length > 0 ? (
+            <p className="mt-1.5 flex items-start gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <Cake className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Cumpleaños · {detalleCumpleanos}</span>
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-col items-end gap-2">
           <BadgeEstado estado={reserva.estado_pago} />

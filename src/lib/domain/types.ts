@@ -483,6 +483,14 @@ export interface Voucher {
   verif_token: string;
 }
 
+export interface CumpleanosCercano {
+  pasajero_ref: string;
+  nombre: string;
+  es_titular: boolean;
+  /** Días desde la salida del tour: negativo si ya pasó. */
+  dias: number;
+}
+
 export interface Reserva {
   id: string;
   codigo: string;
@@ -510,6 +518,8 @@ export interface Reserva {
   paso_actual: PasoActual;
   referencia_interna?: string | undefined;
   requiere_accion?: string | undefined;
+  /** Pasajeros cuyo cumpleaños cae a ±6 días de la fecha de salida. */
+  cumpleanos?: CumpleanosCercano[] | undefined;
   motivo_cierre?: string | undefined;
   terminos_version_id?: string | undefined;
   firma?: Firma | undefined;

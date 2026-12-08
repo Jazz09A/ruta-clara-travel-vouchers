@@ -5,6 +5,7 @@ import {
   edadEn,
   formatBs,
   formatCountdown,
+  formatCumpleanosDias,
   formatDate,
   formatDateLong,
   formatDateTime,
@@ -336,5 +337,15 @@ describe("formatPhoneE164", () => {
   it("otros prefijos quedan como +digitos", () => {
     expect(formatPhoneE164("14155552671")).toBe("+14155552671");
     expect(formatPhoneE164("")).toBe("+");
+  });
+});
+
+describe("formatCumpleanosDias", () => {
+  it("expresa la cercanía respecto a la salida", () => {
+    expect(formatCumpleanosDias(0)).toBe("el mismo día");
+    expect(formatCumpleanosDias(1)).toBe("1 día después");
+    expect(formatCumpleanosDias(-1)).toBe("1 día antes");
+    expect(formatCumpleanosDias(6)).toBe("6 días después");
+    expect(formatCumpleanosDias(-6)).toBe("6 días antes");
   });
 });

@@ -1,9 +1,15 @@
-import { CalendarDays, Clock, Hash, MapPin, Users } from "lucide-react";
+import { Cake, CalendarDays, Clock, Hash, MapPin, Users } from "lucide-react";
 
 import { BadgeEstado } from "@/components/core/BadgeEstado";
 import { BotonCopiar } from "@/components/core/BotonCopiar";
 import { ContadorRegresivo } from "@/components/core/ContadorRegresivo";
-import { ETIQUETA_ESTADO_RESERVA, formatPhoneE164, formatTime, formatUsd } from "@/lib/format";
+import {
+  ETIQUETA_ESTADO_RESERVA,
+  formatCumpleanosDias,
+  formatPhoneE164,
+  formatTime,
+  formatUsd,
+} from "@/lib/format";
 import type { Reserva } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +44,7 @@ export function CabeceraReserva({
   const telefono = titular?.telefono ?? "";
   const saldo = Number.parseFloat(reserva.saldo_usd);
   const tieneSaldo = Number.isFinite(saldo) && saldo > 0;
+  const cumpleanos = reserva.cumpleanos ?? [];
 
   return (
     <section
@@ -135,6 +142,26 @@ export function CabeceraReserva({
           <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{`Requiere acción: ${reserva.requiere_accion}`}</span>
         </p>
+      ) : null}
+
+      {cumpleanos.length > 0 ? (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100"
+        >
+          <Cake className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-semibold">Cumpleaños cerca de la salida</p>
+            <p>
+              {cumpleanos
+                .map(
+                  (c) =>
+                    `${c.nombre}${c.es_titular ? " (titular)" : ""}: ${formatCumpleanosDias(c.dias)}`,
+                )
+                .join(" · ")}
+            </p>
+          </div>
+        </div>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
