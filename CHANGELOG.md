@@ -4,6 +4,34 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.2.0](https://github.com/Jazz09A/ruta-clara-travel-vouchers/compare/v1.1.0...v1.2.0) (2026-12-08)
+
+
+### Features
+
+* **admin:** pestaña de logs internos en auditoría ([210e8a0](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/210e8a0f42bb3d59b3f4c7b7cadf00a051f3af74))
+* **admin:** pestaña de logs internos en auditoría ([6cb7033](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/6cb7033bf1ff92653ea4a89f7afdb6dd61c40d29))
+* **admin:** skeletons, buscadores y apartados de salidas/tours pasados ([5d2b342](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/5d2b342240e9005269ab91ebfd1e30a8e6e7c2a5))
+* **auditoria:** pestaña Correos con logs de envíos para superadmin ([065a8ba](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/065a8bafdab23516139e202aaa03f0b41898a9cd))
+* **frontend:** configuración editable de hold, enlace y WhatsApp; RESERVA_EXPIRADA; validarHold en publico/reservas; whatsappAgencia helper; guardarOpcional; normalizarWhatsapp ([a202f25](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/a202f25e2931025bccb03e627bb7f19743f87b0c))
+* **publica:** oculta la verificación OTP cuando el correo está off ([a43281b](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/a43281bc10c34078412dedba0ab34f8bc857ef97))
+* **publica:** oculta OTP cuando el correo está deshabilitado ([af46f17](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/af46f17986dce30ea71be8f08526fe340d2176eb))
+* **publica:** verificación OTP del correo del titular ([1532e2f](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/1532e2fbe7f1d5b15e02e6cdc81251d0bb4a8860))
+* **reservas:** alerta de cumpleaños y filtros avanzados ([686c615](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/686c6154da5bba7dd5c055d7b49a8a44070ea1f9))
+* **reservas:** fecha de nacimiento visible en tarjeta de pasajero ([5b38f2f](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/5b38f2f5aa0c3d9905799f005d114fcdaf4a85e5))
+* **reservas:** hereda verificacion OTP del correo entre reservas ([fc0e77e](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/fc0e77ee491c16e51498ac2991b7389248597e60))
+* **voucher:** barra de progreso con aviso WebSocket y sin envío por WhatsApp/correo ([5b216bd](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/5b216bdb05fd2e9112e48a80ef307f4ffa2deda2))
+
+
+### Bug Fixes
+
+* **admin:** migra las páginas al contrato paginado del backend ([7f4d61d](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/7f4d61dc2464176aff6963b36ce554b8c537d917))
+* **admin:** migra las páginas al contrato paginado del backend ([c7d37d4](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/c7d37d42d888121024658bf16aa29cac56628a54))
+* **ci:** normaliza respuesta paginada de tours en el cliente ([ce5fe43](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/ce5fe4312576ad6c81090c9f03b4f6cca84f9e35))
+* **ci:** normaliza tours paginados y estabiliza e2e de firma ([e03a0a3](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/e03a0a347ffbfe6b8db865a7d4526b00ff6ead3e))
+* **ci:** usa correo único por proyecto en e2e de reserva ([5f3b60e](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/5f3b60e48b942904e4cf281716a6cdc121fa26b2))
+* **tours:** conserva el foco y permite texto multilínea en el itinerario ([9a2aa60](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/9a2aa60fc4ec9dad39c460fea8dc80db6d6c203b))
+
 ## [1.1.0](https://github.com/Jazz09A/ruta-clara-travel-vouchers/compare/v1.0.0...v1.1.0) (2026-12-01)
 
 
