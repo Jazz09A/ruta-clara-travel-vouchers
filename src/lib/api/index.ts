@@ -659,12 +659,10 @@ const admin = {
   // El backend pagina `tours`; las pantallas actuales consumen la lista
   // completa (catálogo pequeño), así que se normaliza la primera página.
   tours: async () => {
-    const respuesta = await peticion<Tour[] | { items: Tour[] }>(
-      "/adminfx/tours",
-      { admin: true },
-      { limite: 100 },
-    );
-    return Array.isArray(respuesta) ? respuesta : respuesta.items;
+    const respuesta = await peticion<
+      Tour[] | { items: Tour[]; next_cursor: string | null; total: number }
+    >("/adminfx/tours", { admin: true }, { limite: 100 });
+    return normalizePaginatedResponse(respuesta, "items");
   },
 
   tour: (id: string) => peticion(`/adminfx/tours/${id}`, { admin: true }),
