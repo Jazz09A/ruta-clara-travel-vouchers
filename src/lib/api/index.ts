@@ -656,7 +656,16 @@ const admin = {
     peticion(`/adminfx/pagos/${id}/reembolso`, { metodo: "POST", admin: true, body }),
 
   // ── tours / fechas / tarifas / formulario ──────────────────────────
-  tours: () => peticion<Tour[]>("/adminfx/tours", { admin: true }),
+  // El backend pagina `tours`; las pantallas actuales consumen la lista
+  // completa (catálogo pequeño), así que se normaliza la primera página.
+  tours: async () => {
+    const respuesta = await peticion<Tour[] | { items: Tour[] }>(
+      "/adminfx/tours",
+      { admin: true },
+      { limite: 100 },
+    );
+    return Array.isArray(respuesta) ? respuesta : respuesta.items;
+  },
 
   tour: (id: string) => peticion(`/adminfx/tours/${id}`, { admin: true }),
 

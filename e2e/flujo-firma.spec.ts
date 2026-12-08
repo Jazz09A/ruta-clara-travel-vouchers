@@ -64,6 +64,9 @@ async function api(
 
 /** Deja la reserva en `pendiente_firma` usando la API pública. */
 async function prepararHastaFirma(request: APIRequestContext): Promise<string> {
+  // Correo único por ejecución: el backend aplica cooldown de OTP por correo
+  // y los tests de firma se ejecutan seguidos (chromium y firefox).
+  const correo = `firma.e2e.${Date.now()}.${Math.random().toString(36).slice(2, 6)}@test.ve`;
   const login = objeto(await api(request, "post", "/auth/login", { body: TOKEN_DEMO }));
   const admin = { Authorization: `Bearer ${texto(login["access_token"])}` };
 
@@ -123,7 +126,7 @@ async function prepararHastaFirma(request: APIRequestContext): Promise<string> {
       tipo_doc: "V",
       documento: "12345678",
       fecha_nacimiento: "1990-01-15",
-      correo: "firma.e2e@test.ve",
+      correo,
       telefono: "4121234567",
       // Política: el paso no avanza sin la foto del documento (PNG de 1×1).
       documento_imagen: {
@@ -139,14 +142,14 @@ async function prepararHastaFirma(request: APIRequestContext): Promise<string> {
   const otp = objeto(
     await api(request, "post", "/public/reserva/correo/solicitar", {
       token,
-      body: { email: "firma.e2e@test.ve", name: "Cliente Firma E2E" },
+      body: { email: correo, name: "Cliente Firma E2E" },
     }),
   );
   const codigoDev = texto(otp["codigo_dev"]);
   expect(codigoDev, "el OTP de desarrollo llegó en la respuesta").toMatch(/^\d{6}$/);
   await api(request, "post", "/public/reserva/correo/verificar", {
     token,
-    body: { email: "firma.e2e@test.ve", codigo: codigoDev },
+    body: { email: correo, codigo: codigoDev },
   });
   await api(request, "post", "/public/reserva/pasos/titular/completar", {
     token,
