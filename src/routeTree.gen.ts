@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
+import { Route as AdminCambiarPasswordRouteImport } from './routes/admin.cambiar-password'
 import { Route as AdminClientesRouteImport } from './routes/admin.clientes'
 import { Route as AdminConfiguracionRouteImport } from './routes/admin.configuracion'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
@@ -64,6 +65,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAuditoriaRoute = AdminAuditoriaRouteImport.update({
   id: '/admin/auditoria',
   path: '/admin/auditoria',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCambiarPasswordRoute = AdminCambiarPasswordRouteImport.update({
+  id: '/admin/cambiar-password',
+  path: '/admin/cambiar-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminClientesRoute = AdminClientesRouteImport.update({
@@ -268,6 +274,7 @@ const AdminToursIdFormularioRoute = AdminToursIdFormularioRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
+  '/admin/cambiar-password': typeof AdminCambiarPasswordRoute
   '/admin/clientes': typeof AdminClientesRouteWithChildren
   '/admin/configuracion': typeof AdminConfiguracionRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
@@ -311,6 +318,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
+  '/admin/cambiar-password': typeof AdminCambiarPasswordRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/recuperar': typeof AdminRecuperarRoute
   '/admin/reportes': typeof AdminReportesRoute
@@ -349,6 +357,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin/auditoria': typeof AdminAuditoriaRoute
+  '/admin/cambiar-password': typeof AdminCambiarPasswordRoute
   '/admin/clientes': typeof AdminClientesRouteWithChildren
   '/admin/configuracion': typeof AdminConfiguracionRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
@@ -394,6 +403,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin/auditoria'
+    | '/admin/cambiar-password'
     | '/admin/clientes'
     | '/admin/configuracion'
     | '/admin/login'
@@ -437,6 +447,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin/auditoria'
+    | '/admin/cambiar-password'
     | '/admin/login'
     | '/admin/recuperar'
     | '/admin/reportes'
@@ -474,6 +485,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin/auditoria'
+    | '/admin/cambiar-password'
     | '/admin/clientes'
     | '/admin/configuracion'
     | '/admin/login'
@@ -518,6 +530,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminAuditoriaRoute: typeof AdminAuditoriaRoute
+  AdminCambiarPasswordRoute: typeof AdminCambiarPasswordRoute
   AdminClientesRoute: typeof AdminClientesRouteWithChildren
   AdminConfiguracionRoute: typeof AdminConfiguracionRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
@@ -556,6 +569,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/auditoria'
       fullPath: '/admin/auditoria'
       preLoaderRoute: typeof AdminAuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/cambiar-password': {
+      id: '/admin/cambiar-password'
+      path: '/admin/cambiar-password'
+      fullPath: '/admin/cambiar-password'
+      preLoaderRoute: typeof AdminCambiarPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/clientes': {
@@ -947,6 +967,7 @@ const AdminToursRouteWithChildren = AdminToursRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminAuditoriaRoute: AdminAuditoriaRoute,
+  AdminCambiarPasswordRoute: AdminCambiarPasswordRoute,
   AdminClientesRoute: AdminClientesRouteWithChildren,
   AdminConfiguracionRoute: AdminConfiguracionRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,

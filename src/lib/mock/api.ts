@@ -4228,6 +4228,51 @@ const admin: ApiSurface["admin"] = {
     return nuevo;
   },
 
+  async usuariosListar() {
+    return db().usuarios;
+  },
+
+  async usuarioCrear(body) {
+    const datos = db();
+    const base = `${body.nombre} ${body.apellido ?? ""}`.toLowerCase().replace(/[^a-z0-9.]+/g, "");
+    const correo = `${base}@escapatetour.app`;
+    const nuevo: Usuario = {
+      id: `usr_${Math.random().toString(36).slice(2, 8)}`,
+      nombre: `${body.nombre} ${body.apellido ?? ""}`.trim(),
+      correo,
+      rol: (body.roles?.[0] ?? "OP") as Usuario["rol"],
+      dos_factores_activo: false,
+      activo: true,
+      debe_cambiar_password: true,
+    };
+    datos.usuarios.push(nuevo);
+    return { usuario: nuevo, password_temporal: "esc-demo-demo" };
+  },
+
+  async usuarioActualizar(id, body) {
+    const datos = db();
+    const i = datos.usuarios.findIndex((u) => u.id === id);
+    if (i < 0) throw new Error("Usuario no encontrado");
+    const actual = datos.usuarios[i]!;
+    datos.usuarios[i] = {
+      ...actual,
+      ...body,
+      rol: body.roles?.[0] ? (body.roles[0] as Usuario["rol"]) : actual.rol,
+    };
+    return datos.usuarios[i]!;
+  },
+
+  async resetPasswordUsuario(id) {
+    const datos = db();
+    const u = datos.usuarios.find((x) => x.id === id);
+    if (u) u.debe_cambiar_password = true;
+    return { password_temporal: "esc-demo-demo" };
+  },
+
+  async cambiarPassword() {
+    return { ok: true as const };
+  },
+
   async subirFirmaEmpresa(body) {
     const datos = db();
     datos.config.firma_empresa_fecha = ahoraIso();
