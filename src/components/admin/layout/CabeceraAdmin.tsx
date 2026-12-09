@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Bell, ChevronRight, LogOut } from "lucide-react";
+import { Bell, ChevronRight, KeyRound, LogOut } from "lucide-react";
 import { useState, type ReactNode, type Ref } from "react";
 
 import { BuscadorGlobal } from "@/components/admin/layout/BuscadorGlobal";
@@ -112,6 +112,13 @@ export function CabeceraAdmin({ titulo, acciones, breadcrumb, tituloRef }: Cabec
                     </DropdownMenuItem>
                   </>
                 ) : null}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/admin/cambiar-password">
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                    Cambiar contraseña
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => cerrarSesion()}

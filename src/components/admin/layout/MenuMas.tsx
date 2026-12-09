@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ExternalLink, LogOut, Plus } from "lucide-react";
+import { ExternalLink, KeyRound, LogOut, Plus } from "lucide-react";
 
 import { SheetBottom } from "@/components/admin/SheetBottom";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,12 @@ export function MenuMas({ abierto, onAbiertoCambia, rutaActual }: MenuMasProps) 
       descripcion="Todas las secciones del panel"
       pie={
         <div className="flex w-full flex-col gap-2">
+          <Button variant="outline" className="min-h-11 w-full" asChild>
+            <Link to="/admin/cambiar-password" onClick={() => onAbiertoCambia(false)}>
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              Cambiar contraseña
+            </Link>
+          </Button>
           <Button
             variant="outline"
             className="min-h-11 w-full"

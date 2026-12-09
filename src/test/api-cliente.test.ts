@@ -248,6 +248,113 @@ describe("login y mapeo de usuario", () => {
   });
 });
 
+describe("usuarios — contrato con el backend", () => {
+  it("usuariosListar mapea roles del backend al código FE y expone el flag", async () => {
+    __setAccessToken("t");
+    fetchMock.mockResolvedValue(
+      respuesta(200, [
+        {
+          id: "u1",
+          nombre: "Ana Admin",
+          correo: "ana@escapatetour.app",
+          roles: ["administrador"],
+          activo: true,
+          debe_cambiar_password: true,
+        },
+        {
+          id: "u2",
+          nombre: "Oli Op",
+          correo: "oli@escapatetour.app",
+          roles: ["operador", "validador"],
+        },
+      ]),
+    );
+
+    const usuarios = await api.admin.usuariosListar();
+
+    expect(urlDeLlamada(fetchMock.mock.calls[0]!)).toContain("/usuarios");
+    expect(usuarios[0]).toMatchObject({
+      id: "u1",
+      rol: "AD",
+      debe_cambiar_password: true,
+    });
+    // Sólo se muestra el primer rol; el resto queda en el backend.
+    expect(usuarios[1]!.rol).toBe("OP");
+    expect(usuarios[1]!.debe_cambiar_password).toBe(false);
+  });
+
+  it("usuarioCrear envía roles con nombre de backend y devuelve la temporal", async () => {
+    __setAccessToken("t");
+    fetchMock.mockResolvedValue(
+      respuesta(201, {
+        id: "u9",
+        nombre: "Luis Pérez",
+        correo: "luis.perez@escapatetour.app",
+        roles: ["guia"],
+        activo: true,
+        password_temporal: "esc-abcd-efgh",
+      }),
+    );
+
+    const res = await api.admin.usuarioCrear({
+      nombre: "Luis",
+      apellido: "Pérez",
+      roles: ["GU"],
+    });
+
+    const cuerpo = JSON.parse(String(fetchMock.mock.calls[0]![1]?.body));
+    expect(cuerpo.roles).toEqual(["guia"]);
+    expect(res.usuario.rol).toBe("GU");
+    expect(res.usuario.correo).toBe("luis.perez@escapatetour.app");
+    expect(res.password_temporal).toBe("esc-abcd-efgh");
+  });
+
+  it("usuarioActualizar hace PATCH con roles mapeados a nombres de backend", async () => {
+    __setAccessToken("t");
+    fetchMock.mockResolvedValue(
+      respuesta(200, {
+        id: "u1",
+        nombre: "Ana",
+        correo: "ana@x.app",
+        roles: ["superadmin"],
+        activo: false,
+      }),
+    );
+
+    const usuario = await api.admin.usuarioActualizar("u1", {
+      nombre: "Ana",
+      roles: ["SA"],
+      activo: false,
+    });
+
+    const [url, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
+    expect(url).toContain("/usuarios/u1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body)).roles).toEqual(["superadmin"]);
+    expect(usuario.rol).toBe("SA");
+    expect(usuario.activo).toBe(false);
+  });
+
+  it("resetPasswordUsuario y cambiarPassword pegan a sus rutas", async () => {
+    __setAccessToken("t");
+    fetchMock
+      .mockResolvedValueOnce(respuesta(200, { password_temporal: "esc-1111-2222" }))
+      .mockResolvedValueOnce(respuesta(200, { ok: true }));
+
+    const res = await api.admin.resetPasswordUsuario("u1");
+    const cambio = await api.admin.cambiarPassword({ actual: "vieja", nueva: "nueva-segura-1" });
+
+    expect(urlDeLlamada(fetchMock.mock.calls[0]!)).toContain("/usuarios/u1/reset-password");
+    expect(res.password_temporal).toBe("esc-1111-2222");
+    expect(urlDeLlamada(fetchMock.mock.calls[1]!)).toContain("/auth/password/cambiar");
+    expect(JSON.parse(String(fetchMock.mock.calls[1]![1]?.body))).toEqual({
+      actual: "vieja",
+      nueva: "nueva-segura-1",
+    });
+    expect(cambio).toEqual({ ok: true });
+  });
+});
+
 describe("utilidades", () => {
   it("verificarQR codifica el token en la ruta", async () => {
     fetchMock.mockResolvedValue(respuesta(200, { codigo: "VJ", estado: "confirmada" }));

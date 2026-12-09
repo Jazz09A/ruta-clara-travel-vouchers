@@ -21,6 +21,8 @@ export interface Usuario {
   /** 2FA desactivado del flujo actual; el campo se conserva por compatibilidad. */
   dos_factores_activo?: boolean;
   activo: boolean;
+  /** `true` mientras la contraseña temporal no haya sido cambiada. */
+  debe_cambiar_password?: boolean;
 }
 
 export type Permiso =

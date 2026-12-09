@@ -46,7 +46,7 @@ export function AdminShell({ titulo, acciones, children, breadcrumb }: AdminShel
 }
 
 function ContenidoAdminShell({ titulo, acciones, breadcrumb, children }: AdminShellProps) {
-  const { cargando, autenticado, setRutaPendiente } = useSesion();
+  const { cargando, autenticado, usuario, setRutaPendiente } = useSesion();
   const navegar = useNavegarAdmin();
   const ubicacion = useRouterState({ select: (s) => s.location });
   const [colapsada, setColapsada] = useState(false);
@@ -60,6 +60,13 @@ function ContenidoAdminShell({ titulo, acciones, breadcrumb, children }: AdminSh
     setRutaPendiente(rutaActual);
     navegar("/admin/login", { reemplazar: true });
   }, [cargando, autenticado, rutaActual, setRutaPendiente, navegar]);
+
+  // Contraseña temporal sin cambiar: el panel queda bloqueado hasta definir una.
+  useEffect(() => {
+    if (cargando || !autenticado || !usuario?.debe_cambiar_password) return;
+    if (rutaActual === "/admin/cambiar-password") return;
+    navegar("/admin/cambiar-password", { reemplazar: true });
+  }, [cargando, autenticado, usuario?.debe_cambiar_password, rutaActual, navegar]);
 
   // El foco va al título al entrar en la pantalla (Spec §3.9).
   useEffect(() => {
