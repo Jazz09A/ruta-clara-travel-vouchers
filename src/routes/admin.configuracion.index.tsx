@@ -104,7 +104,8 @@ const seccionesConfig = [
 function Configuracion() {
   const { usuario } = useSesion();
   const secciones = seccionesConfig.filter(
-    (s) => !("soloSuperadmin" in s && s.soloSuperadmin) || usuario?.rol === "SA",
+    (s) =>
+      !("soloSuperadmin" in s && s.soloSuperadmin) || ["SA", "AD"].includes(usuario?.rol ?? ""),
   );
 
   return (

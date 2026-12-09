@@ -289,6 +289,14 @@ const ROL_A_FE: Record<string, Usuario["rol"]> = {
   guia: "GU",
 };
 
+const ROL_A_BE: Record<Usuario["rol"], string> = {
+  SA: "superadmin",
+  AD: "administrador",
+  OP: "operador",
+  VAL: "validador",
+  GU: "guia",
+};
+
 interface UsuarioBackend {
   id: string;
   nombre: string;
@@ -297,6 +305,7 @@ interface UsuarioBackend {
   dos_fa_activo?: boolean;
   dos_factores_activo?: boolean;
   activo?: boolean;
+  debe_cambiar_password?: boolean;
 }
 
 function usuarioFe(u: UsuarioBackend): Usuario {
@@ -307,6 +316,7 @@ function usuarioFe(u: UsuarioBackend): Usuario {
     rol: ROL_A_FE[u.roles?.[0] ?? ""] ?? "OP",
     dos_factores_activo: Boolean(u.dos_fa_activo ?? u.dos_factores_activo),
     activo: u.activo ?? true,
+    debe_cambiar_password: Boolean(u.debe_cambiar_password),
   };
 }
 
@@ -454,6 +464,42 @@ const admin = {
       /* endpoint pendiente en backend: la demo lo acepta */
     }
     return { ok: true as const };
+  },
+
+  async cambiarPassword(body: { actual: string; nueva: string }) {
+    await peticion("/auth/password/cambiar", { metodo: "POST", admin: true, body });
+    return { ok: true as const };
+  },
+
+  usuariosListar() {
+    return peticion<UsuarioBackend[]>("/usuarios", { admin: true }).then((lista) =>
+      lista.map(usuarioFe),
+    );
+  },
+
+  usuarioCrear(body: { nombre: string; apellido: string; roles: string[] }) {
+    return peticion<UsuarioBackend & { password_temporal: string }>("/usuarios", {
+      metodo: "POST",
+      admin: true,
+      body: { ...body, roles: body.roles.map((r) => ROL_A_BE[r as Usuario["rol"]] ?? r) },
+    }).then((u) => ({ usuario: usuarioFe(u), password_temporal: u.password_temporal }));
+  },
+
+  usuarioActualizar(id: string, body: { nombre?: string; roles?: string[]; activo?: boolean }) {
+    return peticion<UsuarioBackend>(`/usuarios/${id}`, {
+      metodo: "PATCH",
+      admin: true,
+      body: body.roles
+        ? { ...body, roles: body.roles.map((r) => ROL_A_BE[r as Usuario["rol"]] ?? r) }
+        : body,
+    }).then(usuarioFe);
+  },
+
+  resetPasswordUsuario(id: string) {
+    return peticion<{ password_temporal: string }>(`/usuarios/${id}/reset-password`, {
+      metodo: "POST",
+      admin: true,
+    });
   },
 
   async estadoSetup() {

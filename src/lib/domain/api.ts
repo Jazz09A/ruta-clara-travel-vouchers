@@ -397,6 +397,8 @@ export interface ReservaAdmin extends Reserva {
 
 export interface ApiAdmin {
   login(body: { correo: string; password: string }): Promise<void>;
+
+  cambiarPassword(body: { actual: string; nueva: string }): Promise<{ ok: true }>;
   /** Renueva el access token con el refresh cookie; lanza 401 si la sesión ya no existe. */
   renovar(): Promise<{ ok: true }>;
   recuperar(body: { correo: string }): Promise<{ ok: true }>;
@@ -724,6 +726,16 @@ export interface ApiAdmin {
   ): Promise<PoliticaCancelacion>;
   guardarPromo(body: Partial<CodigoPromocional> & { id?: string }): Promise<CodigoPromocional>;
   guardarUsuario(body: Partial<Usuario> & { id?: string }): Promise<Usuario>;
+  usuariosListar(): Promise<Usuario[]>;
+  usuarioCrear(body: { nombre: string; apellido: string; roles: string[] }): Promise<{
+    usuario: Usuario;
+    password_temporal: string;
+  }>;
+  usuarioActualizar(
+    id: string,
+    body: { nombre?: string; roles?: string[]; activo?: boolean },
+  ): Promise<Usuario>;
+  resetPasswordUsuario(id: string): Promise<{ password_temporal: string }>;
   subirFirmaEmpresa(body: {
     nombre: string;
     tamano: number;
