@@ -33,7 +33,6 @@ import { useNavigate, useRouterState, type AnyRouter } from "@tanstack/react-rou
 import { toast } from "sonner";
 
 import { DialogoConfirmacion } from "@/components/admin/DialogoConfirmacion";
-import { Toaster } from "@/components/ui/sonner";
 import { ApiError } from "@/lib/domain/api";
 import { tienePermiso, type Permiso, type Usuario } from "@/lib/domain/types";
 import { api, limpiarAccessToken, tokenAccesoActual } from "@/lib/api";
@@ -460,7 +459,6 @@ export function ProveedorSesion({ children }: ProveedorSesionProps): React.JSX.E
   const navegar = useNavigate();
   const ubicacion = useRouterState({ select: (s) => s.location });
   const foto = useSyncExternalStore(suscribir, instantanea, instantanea);
-  const [proveedoresActivos, setProveedoresActivos] = useState(0);
 
   // Navegador con rutas sueltas: el panel navega a rutas que puede que aún
   // no estén en el árbol generado (`routeTree.gen.ts` se autogenera).
@@ -546,12 +544,6 @@ export function ProveedorSesion({ children }: ProveedorSesionProps): React.JSX.E
     });
   }, [queryClient]);
 
-  // Un único `Toaster` en toda la app.
-  useEffect(() => {
-    setProveedoresActivos((n) => n + 1);
-    return () => setProveedoresActivos((n) => Math.max(0, n - 1));
-  }, []);
-
   const valor = useMemo<EstadoSesion>(
     () => ({
       usuario: foto.usuario,
@@ -573,7 +565,6 @@ export function ProveedorSesion({ children }: ProveedorSesionProps): React.JSX.E
   return (
     <ContextoSesion.Provider value={valor}>
       {children}
-      {proveedoresActivos === 1 ? <Toaster position="top-center" richColors closeButton /> : null}
       <DialogoConfirmacion
         abierto={foto.avisoInactividad}
         onAbiertoCambia={(abierto) => {
