@@ -1,0 +1,30 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Producción — admin.escapatetour.app (unit REAL del VPS, leído 2026-12-10)
+#
+# Es una unit de USUARIO (systemd --user), no de sistema:
+#   install -m 644 frontend-service.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now frontend-service
+#   loginctl enable-linger alvaro   # para que arranque sin sesión abierta
+#
+# El CD (cd-frontend.yml) hace rsync de .output/ a
+# /home/alvaro/frontend-dist/ y `systemctl --user restart frontend-service`.
+# ──────────────────────────────────────────────────────────────────────────
+
+[Unit]
+Description=Ruta Clara - panel admin (SSR Nitro node-server) en 127.0.0.1:3100
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/alvaro/frontend-dist
+ExecStart=/home/alvaro/.local/node22/bin/node server/index.mjs
+Restart=on-failure
+RestartSec=5
+
+Environment=NODE_ENV=production
+Environment=PORT=3100
+Environment=HOST=127.0.0.1
+
+[Install]
+WantedBy=default.target
