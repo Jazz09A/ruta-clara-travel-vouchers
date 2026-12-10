@@ -4,6 +4,24 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.3.0](https://github.com/Jazz09A/ruta-clara-travel-vouchers/compare/v1.2.0...v1.3.0) (2026-12-10)
+
+
+### Features
+
+* **usuarios:** gestión real de usuarios y cambio de contraseña obligatorio ([508f8d9](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/508f8d9fe5ef8497e74a430dcf311507fd889413))
+* **usuarios:** gestión real de usuarios y cambio de contraseña obligatorio ([4e37f6d](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/4e37f6d0d420b0ec414346dae8b90bf91f24267e))
+
+
+### Performance Improvements
+
+* **build:** manualChunks de vendor, limpieza bun y healthcheck real en CD (Fase 3) ([5bda163](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/5bda1633d4aaeea5ab0b20d8ad107f7b3d08e75a))
+* **build:** manualChunks de vendor, limpieza de artefactos y healthcheck real en CD ([d6a4de1](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/d6a4de1a45131259f9529b54d52b371cae40e9b0))
+* Fase 1 auditoría de navegación (preload, pending UI, staleTime, toaster único, fonts) ([9195ffb](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/9195ffbfd51a6f82b065a2a9d069fc04ebc6caf7))
+* Fase 3 auditoría (manualChunks vendor, limpieza bun, healthcheck CD) ([527b119](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/527b1192dfdb4c60470363e9f38819fd4814b49f))
+* **navegacion:** precarga de rutas, pending UI y staleTime (Fase 1 auditoría) ([d089c27](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/d089c27ebbe5a4512730bc522c9c6f48f75c75f4))
+* **navegacion:** precarga rutas al detectar intención y evita refetch redundante ([8242b42](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/8242b42cab65abe02940d0bf767f635fa49a9ded))
+
 ## [1.2.0](https://github.com/Jazz09A/ruta-clara-travel-vouchers/compare/v1.1.0...v1.2.0) (2026-12-08)
 
 
