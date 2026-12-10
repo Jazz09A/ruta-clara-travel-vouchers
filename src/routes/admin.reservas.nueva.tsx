@@ -47,11 +47,14 @@ function CrearEnlace() {
   const { data: tours, isLoading: loadingTours } = useQuery({
     queryKey: ["admin", "tours"],
     queryFn: () => api.admin.tours({ limite: 200 }),
+    staleTime: 300_000,
   });
 
   const { data: fechas, isLoading: loadingFechas } = useQuery({
-    queryKey: ["admin", "fechas"],
-    queryFn: () => api.admin.fechas(""),
+    queryKey: ["admin", "fechas", tourId],
+    queryFn: () => api.admin.fechas(tourId),
+    enabled: !!tourId,
+    staleTime: 120_000,
   });
 
   const { data: configuracion } = useQuery({
@@ -63,9 +66,7 @@ function CrearEnlace() {
 
   const listaTours = tours?.items ?? [];
   const tourSeleccionado = listaTours.find((t) => t.id === tourId);
-  const fechasDisponibles = tourId
-    ? fechas?.filter((f) => f.tour_id === tourId && f.estado === "publicada")
-    : [];
+  const fechasDisponibles = fechas?.filter((f) => f.estado === "publicada");
   const fechaSeleccionada = fechasDisponibles?.find((f) => f.id === fechaId);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -183,7 +184,9 @@ function CrearEnlace() {
                 required
                 disabled={loadingTours}
               >
-                <option value="">Selecciona un tour</option>
+                <option value="" disabled={loadingTours}>
+                  {loadingTours ? "Cargando tours…" : "Selecciona un tour"}
+                </option>
                 {listaTours
                   .filter((t) => t.estado === "activo")
                   .map((tour) => (
