@@ -313,13 +313,21 @@ function UsuariosPermisos() {
               <form onSubmit={handleEditar} className="space-y-4">
                 <Campo
                   id="edit-nombre"
+                  name="nombre"
                   label="Nombre completo"
                   type="text"
                   defaultValue={editando.nombre}
                   required
                 />
 
-                <Campo id="edit-rol" label="Rol" type="select" defaultValue={editando.rol} required>
+                <Campo
+                  id="edit-rol"
+                  name="rol"
+                  label="Rol"
+                  type="select"
+                  defaultValue={editando.rol}
+                  required
+                >
                   {rolesAsignables.map((rol) => (
                     <option key={rol} value={rol}>
                       {ETIQUETA_ROL[rol]} ({rol})
@@ -329,6 +337,7 @@ function UsuariosPermisos() {
 
                 <Campo
                   id="edit-activo"
+                  name="activo"
                   label="Estado"
                   type="select"
                   defaultValue={editando.activo ? "true" : "false"}

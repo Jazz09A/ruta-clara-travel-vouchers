@@ -22,6 +22,7 @@ export function Campo({
   error,
   className,
   id,
+  name,
   type = "text",
   children,
   value,
@@ -38,6 +39,7 @@ export function Campo({
       {type === "select" ? (
         <select
           id={id}
+          name={name ?? id}
           value={value}
           onChange={onChange as React.ChangeEventHandler<HTMLSelectElement>}
           className={cn(
@@ -54,6 +56,7 @@ export function Campo({
         <div className="flex items-center gap-2">
           <input
             id={id}
+            name={name ?? id}
             type="checkbox"
             checked={(props as React.InputHTMLAttributes<HTMLInputElement>).checked}
             onChange={onChange as React.ChangeEventHandler<HTMLInputElement>}
@@ -69,6 +72,7 @@ export function Campo({
       ) : type === "textarea" ? (
         <textarea
           id={id}
+          name={name ?? id}
           value={value}
           onChange={onChange as React.ChangeEventHandler<HTMLTextAreaElement>}
           className={cn(
@@ -82,6 +86,7 @@ export function Campo({
       ) : (
         <input
           id={id}
+          name={name ?? id}
           type={type}
           value={value}
           onChange={onChange as React.ChangeEventHandler<HTMLInputElement>}
