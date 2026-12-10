@@ -2,10 +2,10 @@ import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ProveedorSesion, useNavegarAdmin, useSesion } from "@/components/admin/auth/sesion";
+import { PantallaCarga } from "@/components/core/PantallaCarga";
 import { BarraInferior } from "@/components/admin/layout/BarraInferior";
 import { CabeceraAdmin } from "@/components/admin/layout/CabeceraAdmin";
 import { NavegacionLateral } from "@/components/admin/layout/NavegacionLateral";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 /**
@@ -103,22 +103,6 @@ function ContenidoAdminShell({ titulo, acciones, breadcrumb, children }: AdminSh
       </div>
 
       <BarraInferior rutaActual={rutaActual} />
-    </div>
-  );
-}
-
-function PantallaCarga() {
-  return (
-    <div className="min-h-dvh bg-background px-4 py-8 lg:px-8">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <Skeleton className="h-8 w-56" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_v, i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
-          ))}
-        </div>
-        <Skeleton className="h-64 rounded-2xl" />
-      </div>
     </div>
   );
 }
