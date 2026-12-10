@@ -11,6 +11,13 @@
 // redirige esas escrituras antes de que Vite arranque.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+function paqueteDe(id: string): string | undefined {
+  // pnpm anida los paquetes reales tras `node_modules/.pnpm/.../node_modules/`:
+  // hay que quedarse con la última aparición de `node_modules/`.
+  const coincidencias = [...id.matchAll(/node_modules\/((?:@[^/]+\/)?[^/]+)/g)];
+  return coincidencias.at(-1)?.[1];
+}
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
@@ -21,4 +28,42 @@ export default defineConfig({
   // se redirige el buildDir de nitro a un directorio escribible del repo.
   // @ts-expect-error nitro buildDir no está en los tipos del wrapper
   nitro: { buildDir: ".nitro-build" },
+  vite: {
+    build: {
+      rollupOptions: {
+        output: {
+          // Vendor en chunks propios: descargas en paralelo y mejor caching
+          // entre deploys (los chunks por ruta ya los emite el lazy loading).
+          manualChunks(id) {
+            const pkg = paqueteDe(id);
+            if (!pkg) return;
+            if (pkg === "react" || pkg === "react-dom" || pkg === "scheduler") {
+              return "react-vendor";
+            }
+            if (pkg.startsWith("@tanstack/")) return "tanstack";
+            if (pkg.startsWith("@radix-ui/")) return "radix-ui";
+            if (pkg === "lucide-react") return "icons";
+            if (pkg === "sonner") return "sonner";
+            if (pkg.startsWith("embla-carousel")) return "carousel";
+            if (pkg === "react-day-picker" || pkg === "date-fns") return "calendar";
+            if (
+              pkg === "recharts" ||
+              pkg.startsWith("d3-") ||
+              [
+                "victory-vendor",
+                "internmap",
+                "react-smooth",
+                "decimal.js-light",
+                "react-transition-group",
+                "eventemitter3",
+              ].includes(pkg)
+            ) {
+              return "charts";
+            }
+            return undefined;
+          },
+        },
+      },
+    },
+  },
 });
