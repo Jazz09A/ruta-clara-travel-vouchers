@@ -38,11 +38,29 @@ jobs:
             -e "ssh -p 2222 -i $HOME/.ssh/id_ed25519" \
             .output/ alvaro@62.171.175.92:/home/alvaro/frontend-dist/
 
+      # Healthcheck real (P6 de la auditoría): antes solo `curl /` — un deploy
+      # que rompiera assets o la API pasaba verde. Ahora verifica HTML, un
+      # asset hasheado real y el /ready de la API; cualquier fallo rompe el
+      # step (set -e) en lugar de imprimir FRONTEND_FAILED y seguir.
       - name: Reiniciar servicio frontend y healthcheck
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p 2222 62.171.175.92 >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -p 2222 alvaro@62.171.175.92 \
-            'systemctl --user restart frontend-service; sleep 3; curl -sf https://admin.escapatetour.app/ > /dev/null && echo "FRONTEND_OK" || echo "FRONTEND_FAILED"'
+          ssh -p 2222 alvaro@62.171.175.92 'bash -s' <<'REMOTE'
+          set -e
+          systemctl --user restart frontend-service
+          sleep 3
+          html=""
+          for i in 1 2 3 4 5; do
+            html=$(curl -sf https://admin.escapatetour.app/) && break
+            sleep 2
+          done
+          test -n "$html"
+          asset=$(printf '%s' "$html" | grep -o '/assets/[^"]*\.js' | head -n 1)
+          test -n "$asset"
+          curl -sf "https://admin.escapatetour.app${asset}" -o /dev/null
+          curl -sf https://api.escapatetour.app/api/v1/ready -o /dev/null
+          echo "FRONTEND_OK"
+          REMOTE
