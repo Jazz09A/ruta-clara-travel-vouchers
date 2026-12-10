@@ -4,6 +4,20 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.3.1](https://github.com/Jazz09A/ruta-clara-travel-vouchers/compare/v1.3.0...v1.3.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **config:** campo emite name para que FormData funcione en formularios ([86a45ab](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/86a45ab0ba74c1bedfdc77fa0356fbdde1e78bab))
+* **config:** FormData sin name rompia todos los formularios de configuración ([816b872](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/816b872026bd57e67a85c574c6475fb456abf740))
+
+
+### Performance Improvements
+
+* **reservas:** carga fechas sólo al elegir tour y agrega staleTime ([5d32b48](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/5d32b48252fe617865d2759067b9dd1d0e351a59))
+* **reservas:** carga fechas sólo al elegir tour y agrega staleTime ([4de513c](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/4de513c9be07a15ae42e023f143466579d1afcc2))
+
 ## [1.3.0](https://github.com/Jazz09A/ruta-clara-travel-vouchers/compare/v1.2.0...v1.3.0) (2026-12-10)
 
 
