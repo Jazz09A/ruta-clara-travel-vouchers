@@ -159,7 +159,11 @@ export function ListaCampos({
                               : "bg-muted text-muted-foreground",
                           )}
                         >
-                          {comidasDeshabilitadas ? "Comida · oculta al cliente" : "Comida"}
+                          {campo.comida
+                            ? `Comida · Día ${campo.comida.dia}${comidasDeshabilitadas ? " · oculta" : ""}`
+                            : comidasDeshabilitadas
+                              ? "Comida · oculta al cliente"
+                              : "Comida"}
                         </span>
                       ) : null}
                     </span>

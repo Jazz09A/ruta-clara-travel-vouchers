@@ -45,7 +45,7 @@ export const MENSAJE_OPCION_AGOTADA = "Esta opción se agotó. Elige otra";
 const CAMPOS_COMIDA_LEGADO: ReadonlySet<string> = new Set(["almuerzo", "menu_infantil"]);
 
 export function esCampoComida(campo: CampoDef): boolean {
-  return campo.grupo === "comida" || CAMPOS_COMIDA_LEGADO.has(campo.id);
+  return campo.grupo === "comida" || campo.comida != null || CAMPOS_COMIDA_LEGADO.has(campo.id);
 }
 
 /**

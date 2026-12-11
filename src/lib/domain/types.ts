@@ -320,6 +320,9 @@ export type TarifaPublica = Omit<Tarifa, "precio_usd">;
 export type TipoCampo =
   "text" | "textarea" | "select" | "multiselect" | "checkbox" | "number" | "date" | "extra";
 
+/** Momento de comida de un día de viaje con pernocta. */
+export type MomentoComida = "desayuno" | "almuerzo" | "cena";
+
 export type AlcanceCampo = "por_pasajero" | "por_reserva";
 
 export interface OpcionCampo {
@@ -364,6 +367,12 @@ export interface CampoDef {
   permite_por_pasajero?: boolean | undefined;
   /** Marca de origen para opciones dinámicas: `puntos_salida` usa el catálogo global. */
   fuente?: string | undefined;
+  /**
+   * Comida por día de viajes con pernocta: `momento` + `dia` ordenan las
+   * columnas de los manifiestos y la cocina. Ids estables:
+   * `desayuno_dia_N`, `almuerzo_dia_N`, `cena_dia_N`.
+   */
+  comida?: { momento: MomentoComida; dia: number } | undefined;
   /**
    * Puntos del catálogo que NO se pueden elegir (p. ej. los de Caracas),
    * agrupados por ciudad y mostrados sólo como referencia en el formulario.
