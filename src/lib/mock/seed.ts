@@ -485,6 +485,13 @@ function crearTours(ahora: number): Tour[] {
         },
         { hora: "20:00", titulo: "Cierre de la salida", detalle: "Fin del servicio." },
       ],
+      cenas: [
+        {
+          hora: "19:30",
+          titulo: "Cena de grupo",
+          detalle: "Parrilla y bebidas en el punto de llegada; se confirma con la agencia.",
+        },
+      ],
       incluye: [
         "Transporte ida y vuelta desde Caracas",
         "Almuerzo según la selección del pasajero",

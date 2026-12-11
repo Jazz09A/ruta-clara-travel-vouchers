@@ -8,6 +8,7 @@ import {
   ListOrdered,
   MapPin,
   Sparkles,
+  UtensilsCrossed,
 } from "lucide-react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -182,6 +183,32 @@ function agruparDias(incluye: string[]): { dia: string | null; texto: string }[]
                   </span>
                   {bloque.detalle ? (
                     <span className="block text-sm text-muted-foreground">{bloque.detalle}</span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </SeccionDesplegable>
+      ) : null}
+
+      {/* Cenas (sólo tours full day) */}
+      {tour && (tour.cenas?.length ?? 0) > 0 ? (
+        <SeccionDesplegable
+          titulo="Cenas del día"
+          icono={<UtensilsCrossed className="h-4 w-4" aria-hidden="true" />}
+        >
+          <ol className="flex flex-col gap-3">
+            {tour.cenas?.map((cena, indice) => (
+              <li key={`${cena.hora ?? ""}-${cena.titulo}-${indice}`} className="flex gap-3">
+                {cena.hora ? (
+                  <span className="w-14 shrink-0 text-xs font-bold tabular-nums text-muted-foreground">
+                    {cena.hora}
+                  </span>
+                ) : null}
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-foreground">{cena.titulo}</span>
+                  {cena.detalle ? (
+                    <span className="block text-sm text-muted-foreground">{cena.detalle}</span>
                   ) : null}
                 </span>
               </li>

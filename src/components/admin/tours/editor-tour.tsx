@@ -82,7 +82,16 @@ export function EditorTour({
       </Campo>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id="tour-tipo" etiqueta="Tipo de tour" requerido>
+        <Campo
+          id="tour-tipo"
+          etiqueta="Tipo de tour"
+          requerido
+          ayuda={
+            tour.tipo !== "full_day" && (tour.cenas?.length ?? 0) > 0
+              ? "Quita las cenas antes de cambiar el tipo."
+              : undefined
+          }
+        >
           {(props) => (
             <Select
               value={tour.tipo}
@@ -94,7 +103,11 @@ export function EditorTour({
               </SelectTrigger>
               <SelectContent>
                 {(["full_day", "fin_de_semana", "multi_dia"] as const).map((tipo) => (
-                  <SelectItem key={tipo} value={tipo}>
+                  <SelectItem
+                    key={tipo}
+                    value={tipo}
+                    disabled={tipo !== "full_day" && (tour.cenas?.length ?? 0) > 0}
+                  >
                     {ETIQUETA_TIPO_TOUR[tipo]}
                   </SelectItem>
                 ))}
@@ -326,6 +339,97 @@ export function EditorTour({
           Agregar bloque
         </Button>
       </fieldset>
+
+      {tour.tipo === "full_day" ? (
+        <fieldset className="space-y-3 rounded-xl border border-border p-3">
+          <legend className="px-1 text-sm font-semibold text-foreground">Cenas</legend>
+          <p className="text-xs text-muted-foreground">
+            Sólo en viajes Full Day. El cliente las ve en su formulario de reserva.
+          </p>
+
+          <ul className="space-y-2">
+            {(tour.cenas ?? []).map((cena, indice) => (
+              <li key={`cena-${indice}`} className="grid gap-2 sm:grid-cols-[6rem_1fr_1fr_auto]">
+                <Input
+                  aria-label={`Hora de la cena ${indice + 1}`}
+                  type="time"
+                  value={cena.hora ?? ""}
+                  readOnly={deshabilitado}
+                  onChange={(evento) =>
+                    onChange({
+                      ...tour,
+                      cenas: (tour.cenas ?? []).map((c, i) =>
+                        i === indice ? { ...c, hora: evento.target.value } : c,
+                      ),
+                    })
+                  }
+                />
+                <Input
+                  aria-label={`Título de la cena ${indice + 1}`}
+                  value={cena.titulo}
+                  readOnly={deshabilitado}
+                  onChange={(evento) =>
+                    onChange({
+                      ...tour,
+                      cenas: (tour.cenas ?? []).map((c, i) =>
+                        i === indice ? { ...c, titulo: evento.target.value } : c,
+                      ),
+                    })
+                  }
+                  placeholder="Cena en el hotel"
+                />
+                <Input
+                  aria-label={`Detalle de la cena ${indice + 1}`}
+                  value={cena.detalle}
+                  readOnly={deshabilitado}
+                  onChange={(evento) =>
+                    onChange({
+                      ...tour,
+                      cenas: (tour.cenas ?? []).map((c, i) =>
+                        i === indice ? { ...c, detalle: evento.target.value } : c,
+                      ),
+                    })
+                  }
+                  placeholder="Detalle de la cena"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={deshabilitado}
+                  onClick={() =>
+                    onChange({
+                      ...tour,
+                      cenas: (tour.cenas ?? []).filter((_, i) => i !== indice),
+                    })
+                  }
+                  className="min-h-11 min-w-11 text-destructive"
+                  aria-label={`Quitar la cena ${indice + 1}`}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={deshabilitado}
+            onClick={() =>
+              onChange({
+                ...tour,
+                cenas: [...(tour.cenas ?? []), { hora: "", titulo: "", detalle: "" }],
+              })
+            }
+            className="min-h-11"
+          >
+            <Plus aria-hidden="true" />
+            Agregar cena
+          </Button>
+        </fieldset>
+      ) : null}
 
       <Campo
         id="tour-incluye"

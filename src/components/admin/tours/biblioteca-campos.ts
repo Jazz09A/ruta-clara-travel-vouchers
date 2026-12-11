@@ -136,22 +136,6 @@ export const BIBLIOTECA_CAMPOS: CampoBiblioteca[] = [
     }),
   },
   {
-    clave: "cena_incluida",
-    nombre: "Cena incluida",
-    descripcion: "Opción única con un extra por persona.",
-    crear: () => ({
-      id: generarIdCampo("cena_incluida"),
-      label: "¿Deseas incluir la cena?",
-      ayuda: "La cena se cobra aparte y se suma al resumen.",
-      tipo: "extra",
-      alcance: "por_reserva",
-      obligatorio: false,
-      precio_usd: "15.00",
-      cantidad_max: 4,
-      unidad: "persona",
-    }),
-  },
-  {
     clave: "sabor_desayuno",
     nombre: "Sabor del desayuno",
     descripcion: "Selección única: cazón, molida, pollo o queso (una empanada por pasajero).",

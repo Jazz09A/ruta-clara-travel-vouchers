@@ -22,7 +22,7 @@ const PASOS = [
   },
   {
     titulo: "Contenido",
-    ayuda: "Itinerario, qué incluye y notas internas.",
+    ayuda: "Itinerario, cenas (full day), qué incluye y notas internas.",
   },
   {
     titulo: "Fechas y precio",
@@ -52,6 +52,7 @@ function documentoVacio(): DocumentoTour {
     incluye: [],
     no_incluye: [],
     itinerario: [],
+    cenas: [],
     notas: [],
   };
 }

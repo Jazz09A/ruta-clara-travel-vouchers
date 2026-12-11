@@ -144,6 +144,9 @@ export interface BloqueItinerario {
   detalle: string;
 }
 
+/** Cena del viaje: misma forma que un bloque de itinerario (sólo full_day). */
+export type BloqueCena = BloqueItinerario;
+
 export interface PuntoAbordaje {
   id: string;
   /** Clave del catálogo global de puntos (`guatire_castillejo`…). */
@@ -206,6 +209,7 @@ export interface Tour {
   notas?: string[];
   descripcion: string;
   itinerario: BloqueItinerario[];
+  cenas?: BloqueCena[];
   incluye: string[];
   no_incluye: string[];
   imagenes: string[];
@@ -259,6 +263,7 @@ export interface DocumentoTour {
   incluye: string[];
   no_incluye: string[];
   itinerario: DocumentoItinerario[];
+  cenas?: DocumentoItinerario[];
   notas: string[];
 }
 
