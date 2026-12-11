@@ -84,7 +84,7 @@ export function PasoDatos({ documento, onChange, politicas, terminos, familias }
                   <SelectItem
                     key={tipo}
                     value={tipo}
-                    disabled={tipo !== "full_day" && (documento.cenas?.length ?? 0) > 0}
+                    disabled={tipo === "full_day" && (documento.cenas?.length ?? 0) > 0}
                   >
                     {ETIQUETA_TIPO_TOUR[tipo]}
                   </SelectItem>

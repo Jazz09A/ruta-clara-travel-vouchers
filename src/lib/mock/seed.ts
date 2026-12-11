@@ -485,13 +485,6 @@ function crearTours(ahora: number): Tour[] {
         },
         { hora: "20:00", titulo: "Cierre de la salida", detalle: "Fin del servicio." },
       ],
-      cenas: [
-        {
-          hora: "19:30",
-          titulo: "Cena de grupo",
-          detalle: "Parrilla y bebidas en el punto de llegada; se confirma con la agencia.",
-        },
-      ],
       incluye: [
         "Transporte ida y vuelta desde Caracas",
         "Almuerzo según la selección del pasajero",
@@ -569,6 +562,13 @@ function crearTours(ahora: number): Tour[] {
           detalle: "Salida hacia Caracas con parada en los Llanos.",
         },
         { hora: "20:30", titulo: "Llegada a Caracas", detalle: "Fin del servicio." },
+      ],
+      cenas: [
+        {
+          hora: "19:30",
+          titulo: "Cena en el hotel",
+          detalle: "Cena de grupo con el acompañante, incluida en el plan.",
+        },
       ],
       incluye: [
         "Transporte ida y vuelta desde Caracas",

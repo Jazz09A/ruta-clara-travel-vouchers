@@ -191,7 +191,7 @@ function agruparDias(incluye: string[]): { dia: string | null; texto: string }[]
         </SeccionDesplegable>
       ) : null}
 
-      {/* Cenas (sólo tours full day) */}
+      {/* Cenas (sólo tours con pernocta) */}
       {tour && (tour.cenas?.length ?? 0) > 0 ? (
         <SeccionDesplegable
           titulo="Cenas del día"

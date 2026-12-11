@@ -2920,8 +2920,8 @@ const admin: ApiSurface["admin"] = {
       body.tipo ?? (id ? datos.tours.find((t) => t.id === id)?.tipo : undefined) ?? "full_day";
     const cenasEfectivas =
       body.cenas ?? (id ? datos.tours.find((t) => t.id === id)?.cenas : undefined) ?? [];
-    if (cenasEfectivas.length > 0 && tipoEfectivo !== "full_day") {
-      throw err(422, "VALIDACION", "Las cenas sólo aplican a viajes Full Day");
+    if (cenasEfectivas.length > 0 && tipoEfectivo === "full_day") {
+      throw err(422, "VALIDACION", "Las cenas sólo aplican a fines de semana y multi día");
     }
     if (id) {
       const i = datos.tours.findIndex((t) => t.id === id);
