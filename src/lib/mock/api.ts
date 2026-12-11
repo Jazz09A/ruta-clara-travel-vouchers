@@ -2916,6 +2916,13 @@ const admin: ApiSurface["admin"] = {
 
   async guardarTour(id, body) {
     const datos = db();
+    const tipoEfectivo =
+      body.tipo ?? (id ? datos.tours.find((t) => t.id === id)?.tipo : undefined) ?? "full_day";
+    const cenasEfectivas =
+      body.cenas ?? (id ? datos.tours.find((t) => t.id === id)?.cenas : undefined) ?? [];
+    if (cenasEfectivas.length > 0 && tipoEfectivo !== "full_day") {
+      throw err(422, "VALIDACION", "Las cenas sólo aplican a viajes Full Day");
+    }
     if (id) {
       const i = datos.tours.findIndex((t) => t.id === id);
       if (i >= 0) datos.tours[i] = { ...datos.tours[i], ...body } as Tour;
@@ -2927,6 +2934,7 @@ const admin: ApiSurface["admin"] = {
       tipo: body.tipo ?? "full_day",
       descripcion: body.descripcion ?? "",
       itinerario: body.itinerario ?? [],
+      cenas: body.cenas ?? [],
       incluye: body.incluye ?? [],
       no_incluye: body.no_incluye ?? [],
       imagenes: body.imagenes ?? [],
@@ -3018,6 +3026,7 @@ const admin: ApiSurface["admin"] = {
       incluye: tour.incluye,
       no_incluye: tour.no_incluye,
       itinerario: tour.itinerario,
+      cenas: tour.cenas ?? [],
       notas: tour.notas ?? [],
     };
   },
@@ -3029,6 +3038,11 @@ const admin: ApiSurface["admin"] = {
       tipo: body.tipo ?? "full_day",
       descripcion: body.descripcion ?? "",
       itinerario: (body.itinerario ?? []).map((b) => ({
+        hora: b.hora ?? "",
+        titulo: b.titulo,
+        detalle: b.detalle,
+      })),
+      cenas: (body.cenas ?? []).map((b) => ({
         hora: b.hora ?? "",
         titulo: b.titulo,
         detalle: b.detalle,
@@ -3058,6 +3072,11 @@ const admin: ApiSurface["admin"] = {
     tour.reserva_usd = body.reserva_usd ?? null;
     tour.descripcion = body.descripcion ?? "";
     tour.itinerario = (body.itinerario ?? []).map((b) => ({
+      hora: b.hora ?? "",
+      titulo: b.titulo,
+      detalle: b.detalle,
+    }));
+    tour.cenas = (body.cenas ?? []).map((b) => ({
       hora: b.hora ?? "",
       titulo: b.titulo,
       detalle: b.detalle,

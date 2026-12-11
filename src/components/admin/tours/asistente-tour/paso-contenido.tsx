@@ -47,6 +47,15 @@ export function PasoContenido({ documento, onChange }: PropsPasoContenido) {
       ),
     });
 
+  const cenas = documento.cenas ?? [];
+  const actualizarCena = (
+    indice: number,
+    cambios: Partial<NonNullable<DocumentoTour["cenas"]>[number]>,
+  ) =>
+    cambiar({
+      cenas: cenas.map((cena, i) => (i === indice ? { ...cena, ...cambios } : cena)),
+    });
+
   return (
     <div className="space-y-5">
       <fieldset className="space-y-3 rounded-xl border border-border p-3">
@@ -116,6 +125,67 @@ export function PasoContenido({ documento, onChange }: PropsPasoContenido) {
           Agregar bloque
         </Button>
       </fieldset>
+
+      {documento.tipo === "full_day" ? (
+        <fieldset className="space-y-3 rounded-xl border border-border p-3">
+          <legend className="px-1 text-sm font-semibold text-foreground">Cenas</legend>
+          <p className="text-xs text-muted-foreground">
+            Sólo en viajes Full Day. El cliente las ve en su formulario de reserva.
+          </p>
+
+          {cenas.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">
+              Sin cenas. Agrega la cena de grupo del viaje si aplica.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {cenas.map((cena, indice) => (
+                <li key={`cena-${indice}`} className="grid gap-2 sm:grid-cols-[6rem_1fr_1fr_auto]">
+                  <Input
+                    aria-label={`Hora de la cena ${indice + 1}`}
+                    type="time"
+                    value={cena.hora ?? ""}
+                    onChange={(evento) => actualizarCena(indice, { hora: evento.target.value })}
+                  />
+                  <Input
+                    aria-label={`Título de la cena ${indice + 1}`}
+                    value={cena.titulo}
+                    onChange={(evento) => actualizarCena(indice, { titulo: evento.target.value })}
+                    placeholder="Cena en el hotel"
+                  />
+                  <Input
+                    aria-label={`Detalle de la cena ${indice + 1}`}
+                    value={cena.detalle}
+                    onChange={(evento) => actualizarCena(indice, { detalle: evento.target.value })}
+                    placeholder="Parrilla y bebidas"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => cambiar({ cenas: cenas.filter((_, i) => i !== indice) })}
+                    className="min-h-11 min-w-11 text-destructive"
+                    aria-label={`Quitar la cena ${indice + 1}`}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => cambiar({ cenas: [...cenas, { hora: "", titulo: "", detalle: "" }] })}
+            className="min-h-11"
+          >
+            <Plus aria-hidden="true" />
+            Agregar cena
+          </Button>
+        </fieldset>
+      ) : null}
 
       <Campo
         id="contenido-incluye"

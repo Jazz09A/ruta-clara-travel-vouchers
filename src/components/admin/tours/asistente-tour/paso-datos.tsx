@@ -81,7 +81,11 @@ export function PasoDatos({ documento, onChange, politicas, terminos, familias }
               </SelectTrigger>
               <SelectContent>
                 {(["full_day", "fin_de_semana", "multi_dia"] as const).map((tipo) => (
-                  <SelectItem key={tipo} value={tipo}>
+                  <SelectItem
+                    key={tipo}
+                    value={tipo}
+                    disabled={tipo !== "full_day" && (documento.cenas?.length ?? 0) > 0}
+                  >
                     {ETIQUETA_TIPO_TOUR[tipo]}
                   </SelectItem>
                 ))}
