@@ -126,11 +126,12 @@ export function PasoContenido({ documento, onChange }: PropsPasoContenido) {
         </Button>
       </fieldset>
 
-      {documento.tipo === "full_day" ? (
+      {documento.tipo !== "full_day" ? (
         <fieldset className="space-y-3 rounded-xl border border-border p-3">
           <legend className="px-1 text-sm font-semibold text-foreground">Cenas</legend>
           <p className="text-xs text-muted-foreground">
-            Sólo en viajes Full Day. El cliente las ve en su formulario de reserva.
+            Sólo en viajes con pernocta (fin de semana y multi día). El cliente las ve en su
+            formulario de reserva.
           </p>
 
           {cenas.length === 0 ? (

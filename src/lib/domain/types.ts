@@ -144,7 +144,7 @@ export interface BloqueItinerario {
   detalle: string;
 }
 
-/** Cena del viaje: misma forma que un bloque de itinerario (sólo full_day). */
+/** Cena del viaje: misma forma que un bloque de itinerario (sólo con pernocta). */
 export type BloqueCena = BloqueItinerario;
 
 export interface PuntoAbordaje {

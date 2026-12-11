@@ -22,7 +22,7 @@ const PASOS = [
   },
   {
     titulo: "Contenido",
-    ayuda: "Itinerario, cenas (full day), qué incluye y notas internas.",
+    ayuda: "Itinerario, cenas (con pernocta), qué incluye y notas internas.",
   },
   {
     titulo: "Fechas y precio",

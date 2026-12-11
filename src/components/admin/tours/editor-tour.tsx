@@ -87,7 +87,7 @@ export function EditorTour({
           etiqueta="Tipo de tour"
           requerido
           ayuda={
-            tour.tipo !== "full_day" && (tour.cenas?.length ?? 0) > 0
+            tour.tipo === "full_day" && (tour.cenas?.length ?? 0) > 0
               ? "Quita las cenas antes de cambiar el tipo."
               : undefined
           }
@@ -106,7 +106,7 @@ export function EditorTour({
                   <SelectItem
                     key={tipo}
                     value={tipo}
-                    disabled={tipo !== "full_day" && (tour.cenas?.length ?? 0) > 0}
+                    disabled={tipo === "full_day" && (tour.cenas?.length ?? 0) > 0}
                   >
                     {ETIQUETA_TIPO_TOUR[tipo]}
                   </SelectItem>
@@ -340,11 +340,12 @@ export function EditorTour({
         </Button>
       </fieldset>
 
-      {tour.tipo === "full_day" ? (
+      {tour.tipo !== "full_day" ? (
         <fieldset className="space-y-3 rounded-xl border border-border p-3">
           <legend className="px-1 text-sm font-semibold text-foreground">Cenas</legend>
           <p className="text-xs text-muted-foreground">
-            Sólo en viajes Full Day. El cliente las ve en su formulario de reserva.
+            Sólo en viajes con pernocta (fin de semana y multi día). El cliente las ve en su
+            formulario de reserva.
           </p>
 
           <ul className="space-y-2">
