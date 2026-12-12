@@ -143,3 +143,41 @@ export function camposComidaPorDia(dias: number, noches: number): CampoDef[] {
   }
   return campos;
 }
+
+export interface ComidasDeUnDia {
+  dia: number;
+  campos: CampoDef[];
+}
+
+const ORDEN_MOMENTO_COMIDA: Record<MomentoComida, number> = {
+  desayuno: 0,
+  almuerzo: 1,
+  cena: 2,
+};
+
+/**
+ * Parte los campos con tag `comida` (`{momento, dia}`) en bloques por día,
+ * ordenados por día y dentro del día por momento (desayuno → almuerzo →
+ * cena). Los campos sin tag no entran en el resultado: el consumidor los
+ * sigue renderizando planos en su posición original.
+ */
+export function agruparComidasPorDia(campos: CampoDef[]): ComidasDeUnDia[] {
+  const porDia = new Map<number, CampoDef[]>();
+  for (const campo of campos) {
+    const comida = campo.comida;
+    if (!comida) continue;
+    const lista = porDia.get(comida.dia) ?? [];
+    lista.push(campo);
+    porDia.set(comida.dia, lista);
+  }
+  return [...porDia.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([dia, lista]) => ({
+      dia,
+      campos: [...lista].sort(
+        (a, b) =>
+          ORDEN_MOMENTO_COMIDA[a.comida?.momento ?? "desayuno"] -
+          ORDEN_MOMENTO_COMIDA[b.comida?.momento ?? "desayuno"],
+      ),
+    }));
+}
