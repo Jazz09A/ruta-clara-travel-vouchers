@@ -270,6 +270,35 @@ export function useReserva(token: string): UseReserva {
         if (lote.respuestas) {
           const respuesta = await api.publica.guardarRespuestas(token, lote.respuestas, v);
           v = Math.max(v, respuesta.version);
+          // Reflejar las respuestas guardadas en los pasajeros de la caché:
+          // `guardarAcompanantes` reenvía `reserva.pasajeros` completo y una
+          // copia vieja pisaría lo recién contestado.
+          const enviadas = lote.respuestas;
+          queryClient.setQueryData<DatosReserva>(["reserva", token], (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  reserva: {
+                    ...prev.reserva,
+                    respuestas_globales: {
+                      ...prev.reserva.respuestas_globales,
+                      ...(enviadas.globales ?? {}),
+                    },
+                    pasajeros: prev.reserva.pasajeros.map((p) =>
+                      enviadas.por_pasajero?.[p.ref_cliente]
+                        ? {
+                            ...p,
+                            respuestas: {
+                              ...p.respuestas,
+                              ...enviadas.por_pasajero[p.ref_cliente],
+                            },
+                          }
+                        : p,
+                    ),
+                  },
+                }
+              : prev,
+          );
         }
 
         if (v > versionRef.current) {
