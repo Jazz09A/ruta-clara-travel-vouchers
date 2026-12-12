@@ -1370,6 +1370,15 @@ const publica: ApiSurface["publica"] = {
     // guardan como respuesta; la pseudo-opción `caracas` sí.
     validarPuntosSeleccionables(r, respuestas.globales ?? {}, respuestas.por_pasajero ?? {});
 
+    const refsConocidos = new Set(r.pasajeros.map((p) => p.ref_cliente));
+    for (const ref of Object.keys(respuestas.por_pasajero)) {
+      if (!refsConocidos.has(ref)) {
+        throw err(422, "VALIDACION", "Hay respuestas que no corresponden a la reserva.", {
+          detalles: [{ campo: "por_pasajero", mensaje: `Pasajero desconocido: ${ref}` }],
+        });
+      }
+    }
+
     r.respuestas_globales = { ...r.respuestas_globales, ...respuestas.globales };
     for (const pasajero of r.pasajeros) {
       const nuevas = respuestas.por_pasajero[pasajero.ref_cliente];
@@ -1417,14 +1426,16 @@ const publica: ApiSurface["publica"] = {
       for (const p of r.pasajeros) {
         if (!p.nombre) {
           detalles.push({
-            campo: `pasajero:${p.ref_cliente}:nombre`,
+            campo: "nombre",
+            pasajero_ref: p.ref_cliente,
             mensaje: "Escribe el nombre del pasajero.",
           });
         }
         // Política: cada pasajero viaja con su documento fotografiado.
         if (!p.documento_imagen_id) {
           detalles.push({
-            campo: `pasajero:${p.ref_cliente}:documento_imagen`,
+            campo: "documento_imagen",
+            pasajero_ref: p.ref_cliente,
             mensaje: "Sube la foto del documento de identidad.",
           });
         }
@@ -1432,13 +1443,15 @@ const publica: ApiSurface["publica"] = {
         const politica = db().config.documento_menores ?? "opcional";
         if (!p.fecha_nacimiento) {
           detalles.push({
-            campo: `pasajero:${p.ref_cliente}:fecha_nacimiento`,
+            campo: "fecha_nacimiento",
+            pasajero_ref: p.ref_cliente,
             mensaje: "Escribe la fecha de nacimiento.",
           });
         } else if (!esMenor || politica === "obligatorio") {
           if (!p.documento) {
             detalles.push({
-              campo: `pasajero:${p.ref_cliente}:documento`,
+              campo: "documento",
+              pasajero_ref: p.ref_cliente,
               mensaje: "Escribe el número de documento.",
             });
           }
@@ -1459,10 +1472,7 @@ const publica: ApiSurface["publica"] = {
         };
         const validacion = validarFormulario(ctx);
         for (const e of validacion.errores) {
-          detalles.push({
-            campo: e.pasajero_ref ? `pasajero:${e.pasajero_ref}:${e.campo}` : e.campo,
-            mensaje: e.mensaje,
-          });
+          detalles.push({ campo: e.campo, pasajero_ref: e.pasajero_ref, mensaje: e.mensaje });
         }
       }
     }

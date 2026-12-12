@@ -952,6 +952,8 @@ export type CodigoError =
 
 export interface DetalleError {
   campo: string;
+  /** Ref del pasajero (`ref_cliente`) cuando el error es de uno en concreto. */
+  pasajero_ref?: string;
   mensaje: string;
 }
 
