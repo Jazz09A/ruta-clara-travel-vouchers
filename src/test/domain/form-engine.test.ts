@@ -633,6 +633,8 @@ describe("edge cases — visibilidad y dependencias", () => {
     expect(esCampoComida({ ...base, grupo: "comida" })).toBe(true);
     expect(esCampoComida({ ...base, id: "almuerzo" })).toBe(true);
     expect(esCampoComida({ ...base, id: "menu_infantil" })).toBe(true);
+    expect(esCampoComida({ ...base, id: "desayuno" })).toBe(true);
+    expect(esCampoComida({ ...base, id: "sabor_desayuno" })).toBe(true);
     expect(esCampoComida({ ...base, id: "almuerzo2" })).toBe(false);
     // grupo distinto de "comida" → false (cast: el tipo sólo admite "comida").
     expect(esCampoComida({ ...base, grupo: "postre" as unknown as "comida" })).toBe(false);
