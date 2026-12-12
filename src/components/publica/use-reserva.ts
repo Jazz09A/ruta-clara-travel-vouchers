@@ -112,8 +112,8 @@ export interface UseReserva {
   /** Completa el paso actual; primero sincroniza el borrador (Spec §8.3). */
   completarPaso: (paso: string, payload?: Record<string, unknown>) => Promise<Progreso>;
   refrescarProgreso: () => Promise<void>;
-  /** Fuerza el envío de lo pendiente y espera a que termine. */
-  sincronizar: () => Promise<void>;
+  /** Fuerza el envío de lo pendiente. `false` si algún lote no llegó. */
+  sincronizar: () => Promise<boolean>;
   /** Adopta la versión del servidor tras un éxito que la no devuelven los writes. */
   sincronizarVersion: (nueva: number) => void;
 }
@@ -135,7 +135,7 @@ export function useReserva(token: string): UseReserva {
 
   const colaRef = useRef<Cola>({});
   const enVueloRef = useRef(false);
-  const esperaColaRef = useRef<Promise<void> | null>(null);
+  const esperaColaRef = useRef<Promise<boolean> | null>(null);
   const timerRef = useRef<number | null>(null);
   const versionRef = useRef(0);
   const esperasRef = useRef<Array<() => void>>([]);
@@ -330,17 +330,18 @@ export function useReserva(token: string): UseReserva {
    * Ejecuta la cola: nunca hay dos escrituras en vuelo. Lo que se acumule
    * mientras corre sale justo después, como un único envío.
    */
-  const ejecutarCola = useCallback((): Promise<void> => {
+  const ejecutarCola = useCallback((): Promise<boolean> => {
     const enCurso = esperaColaRef.current;
     if (enCurso) return enCurso;
 
     const promesa = (async () => {
       enVueloRef.current = true;
+      let ok = true;
       try {
         while (tieneContenido(colaRef.current)) {
           const lote = colaRef.current;
           colaRef.current = {};
-          const ok = await aplicarLote(lote);
+          ok = await aplicarLote(lote);
           // Si el envío falló, lo que quedó en la cola espera a que vuelva
           // la conexión o a un reintento manual: no se reintenta en bucle.
           if (!ok) break;
@@ -349,6 +350,7 @@ export function useReserva(token: string): UseReserva {
         enVueloRef.current = false;
         esperaColaRef.current = null;
       }
+      return ok;
     })();
 
     esperaColaRef.current = promesa;
@@ -363,12 +365,12 @@ export function useReserva(token: string): UseReserva {
     }, 800);
   }, [ejecutarCola]);
 
-  const sincronizar = useCallback(async (): Promise<void> => {
+  const sincronizar = useCallback(async (): Promise<boolean> => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    await ejecutarCola();
+    return ejecutarCola();
   }, [ejecutarCola]);
 
   const encolar = useCallback(
@@ -421,8 +423,12 @@ export function useReserva(token: string): UseReserva {
 
   const completarPaso = useCallback(
     async (paso: string, payload: Record<string, unknown> = {}): Promise<Progreso> => {
-      // El borrador se sincroniza antes de completar (Spec §8.3).
-      await sincronizar();
+      // El borrador se sincroniza antes de completar (Spec §8.3). Si el
+      // envío falló, completar igual dispararía un 422 de "campo obligatorio"
+      // sobre respuestas que el cliente sí tiene: se aborta con el error real.
+      if (!(await sincronizar())) {
+        throw new Error("guardado_fallido");
+      }
 
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         throw new Error("sin_conexion");
