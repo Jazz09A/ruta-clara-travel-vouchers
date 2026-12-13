@@ -58,7 +58,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEsEscritorio } from "@/lib/hooks/use-media-query";
 import { useEstadoGuardado } from "@/lib/hooks/use-conexion";
 import { TIPOS_SOPORTADOS, esCampoComida, esCampoPuntoSalida } from "@/lib/domain/form-engine";
-import { camposComidaPorDia, resolverDiasTour, tieneComidasDeclaradas } from "@/lib/domain/comidas";
+import { camposComidas, resolverRegimenComidas } from "@/lib/domain/comidas";
 import type { CampoDef, Categoria, Formulario, Respuesta, TipoCampo } from "@/lib/domain/types";
 import { formatTime } from "@/lib/format";
 import { api } from "@/lib/api";
@@ -262,40 +262,40 @@ function ConstructorFormulario() {
   };
 
   /**
-   * Comidas por día que aplican a este tour (sólo con pernocta y comidas
-   * declaradas en las inclusiones). Los ids son los estables del servidor.
+   * Comidas que el catálogo generaría para este tour (régimen espejo del
+   * servidor). Los ids son los estables del servidor.
    */
   const tourActual = datosTour?.tour ?? null;
-  const comidasPorDia = React.useMemo(() => {
-    if (!tourActual) return [];
-    const dias = resolverDiasTour({
-      tipo: tourActual.tipo,
-      duracion_dias: tourActual.duracion_dias ?? null,
-      duracion_noches: tourActual.duracion_noches ?? null,
-      incluye: tourActual.incluye ?? [],
-      referencia: `${tourActual.clave ?? ""} ${tourActual.nombre}`,
-    });
-    if (!dias || !tieneComidasDeclaradas(tourActual.incluye ?? [])) return [];
-    return camposComidaPorDia(dias.dias, dias.noches);
+  const { regimenComidas, comidasSugeridas } = React.useMemo(() => {
+    const regimen = tourActual
+      ? resolverRegimenComidas({
+          tipo: tourActual.tipo,
+          duracion_dias: tourActual.duracion_dias ?? null,
+          duracion_noches: tourActual.duracion_noches ?? null,
+          incluye: tourActual.incluye ?? [],
+          referencia: `${tourActual.clave ?? ""} ${tourActual.nombre}`,
+        })
+      : ({ tipo: "sin_comidas" } as const);
+    return { regimenComidas: regimen, comidasSugeridas: camposComidas(regimen) };
   }, [tourActual]);
 
-  const agregarComidasPorDia = () => {
-    const cantidad = comidasPorDia.length;
+  const agregarComidasSugeridas = () => {
+    const cantidad = comidasSugeridas.length;
     setCampos((previos) => {
       const presentes = new Set(previos.map((campo) => campo.id));
-      return [...previos, ...comidasPorDia.filter((campo) => !presentes.has(campo.id))];
+      return [...previos, ...comidasSugeridas.filter((campo) => !presentes.has(campo.id))];
     });
     setAgregarAbierto(false);
     setMensaje(
       cantidad > 0
-        ? "Agregamos las comidas por día. Ajusta las opciones de cada pregunta."
-        : "Este tour ya tiene las comidas por día.",
+        ? "Agregamos las comidas del tour. Ajusta las opciones de cada pregunta."
+        : "Este tour ya tiene las comidas.",
     );
   };
 
   const comidasFaltantes = React.useMemo(
-    () => comidasPorDia.filter((c) => !campos.some((otro) => otro.id === c.id)).length,
-    [comidasPorDia, campos],
+    () => comidasSugeridas.filter((c) => !campos.some((otro) => otro.id === c.id)).length,
+    [comidasSugeridas, campos],
   );
 
   const eliminarCampo = () => {
@@ -792,21 +792,25 @@ function ConstructorFormulario() {
               </ul>
             </div>
 
-            {comidasPorDia.length > 0 ? (
+            {comidasSugeridas.length > 0 ? (
               <div>
-                <p className="mb-2 text-sm font-semibold text-foreground">Comidas por día</p>
+                <p className="mb-2 text-sm font-semibold text-foreground">Comidas del tour</p>
                 <button
                   type="button"
-                  onClick={agregarComidasPorDia}
+                  onClick={agregarComidasSugeridas}
                   disabled={comidasFaltantes === 0}
                   className="w-full rounded-xl border border-border px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span className="block text-sm font-semibold text-foreground">
-                    Desayuno, almuerzo y cena por día
+                    {regimenComidas.tipo === "por_dia"
+                      ? "Desayuno, almuerzo y cena por día"
+                      : "Desayuno y almuerzo"}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {comidasFaltantes > 0
-                      ? `${comidasFaltantes} preguntas por agregar: el cliente elige una comida por día y momento, y cada elección aparece en el manifiesto y la cocina.`
+                      ? regimenComidas.tipo === "por_dia"
+                        ? `${comidasFaltantes} preguntas por agregar: el cliente elige una comida por día y momento, y cada elección aparece en el manifiesto y la cocina.`
+                        : `${comidasFaltantes} preguntas por agregar: el cliente elige su comida y cada elección aparece en el manifiesto y la cocina.`
                       : "Ya están todas en el formulario."}
                   </span>
                 </button>
