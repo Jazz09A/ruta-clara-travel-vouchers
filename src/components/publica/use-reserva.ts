@@ -402,12 +402,17 @@ export function useReserva(token: string): UseReserva {
         }
       } finally {
         enVueloRef.current = false;
-        esperaColaRef.current = null;
       }
       return ok;
     })();
 
     esperaColaRef.current = promesa;
+    // Se limpia al asentar, no en el finally interno: con la cola vacía ese
+    // finally corre ANTES de la asignación y dejaba una promesa resuelta
+    // "en curso" para siempre (la cola quedaba muerta, saves silenciosos).
+    void promesa.finally(() => {
+      esperaColaRef.current = null;
+    });
     return promesa;
   }, [aplicarLote]);
 
