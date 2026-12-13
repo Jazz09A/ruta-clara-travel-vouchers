@@ -25,8 +25,8 @@ export interface PreguntasProps {
   onCambiar: (respuestas: RespuestasFormulario) => void;
   /** Autoguardado. */
   onGuardar: (respuestas: RespuestasFormulario) => void;
-  onContinuar: () => void;
-  registrarContinuar?: ((accion: () => void) => void) | undefined;
+  onContinuar: () => void | Promise<unknown>;
+  registrarContinuar?: ((accion: () => void | Promise<void>) => void) | undefined;
   /** Opciones agotadas: `"campoId:valor" -> true`. */
   agotadas?: Record<string, boolean> | undefined;
   errorServidor?: string | undefined;
@@ -316,7 +316,7 @@ export function Preguntas({
     );
   }, [detallesServidor, aplicarErrores]);
 
-  const continuar = () => {
+  const continuar = async () => {
     const resultado = validarFormulario(ctx);
     if (!resultado.ok) {
       aplicarErrores(resultado.errores);
@@ -327,7 +327,7 @@ export function Preguntas({
     setResumenErrores([]);
     setAnuncio("");
     guardar(respuestasLocales);
-    onContinuar();
+    await Promise.resolve(onContinuar());
   };
 
   useEffect(() => {
