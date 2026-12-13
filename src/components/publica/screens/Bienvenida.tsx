@@ -4,10 +4,10 @@ import {
   CalendarRange,
   ChevronDown,
   CircleCheck,
+  CircleX,
   Clock,
   ListOrdered,
   MapPin,
-  Sparkles,
   UtensilsCrossed,
 } from "lucide-react";
 
@@ -217,35 +217,34 @@ function agruparDias(incluye: string[]): { dia: string | null; texto: string }[]
         </SeccionDesplegable>
       ) : null}
 
-      {/* Incluye / no incluye */}
-      {tour && (tour.incluye.length > 0 || tour.no_incluye.length > 0) ? (
-        <SeccionDesplegable titulo="Qué incluye y qué no" icono={<Sparkles className="h-4 w-4" />}>
-          {tour.incluye.length > 0 ? (
-            <ul className="flex flex-col gap-1.5">
-              {agruparDias(tour.incluye).map((linea, i) => (
-                <li key={i} className="flex items-start gap-2 text-sm text-foreground">
-                  <CircleCheck
-                    className="mt-0.5 h-4 w-4 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {linea.dia ? <span className="font-semibold">{`${linea.dia} — `}</span> : null}
-                    {linea.texto}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {tour.no_incluye.length > 0 ? (
-            <ul className="mt-3 flex flex-col gap-1.5">
-              {tour.no_incluye.map((item) => (
-                <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+      {/* Qué incluye */}
+      {tour && tour.incluye.length > 0 ? (
+        <SeccionDesplegable titulo="Qué incluye" icono={<CircleCheck className="h-4 w-4" />}>
+          <ul className="flex flex-col gap-1.5">
+            {agruparDias(tour.incluye).map((linea, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm text-foreground">
+                <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                <span>
+                  {linea.dia ? <span className="font-semibold">{`${linea.dia} — `}</span> : null}
+                  {linea.texto}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SeccionDesplegable>
+      ) : null}
+
+      {/* Qué no incluye */}
+      {tour && tour.no_incluye.length > 0 ? (
+        <SeccionDesplegable titulo="Qué no incluye" icono={<CircleX className="h-4 w-4" />}>
+          <ul className="flex flex-col gap-1.5">
+            {tour.no_incluye.map((item) => (
+              <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
         </SeccionDesplegable>
       ) : null}
 
