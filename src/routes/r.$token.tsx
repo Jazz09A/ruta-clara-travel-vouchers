@@ -175,8 +175,8 @@ function ArranquePublico({ token }: { token: string }) {
   // Estado para términos y firma
   const [aceptacionTerminos, setAceptacionTerminos] = useState<AceptacionTerminos | null>(null);
 
-  const continuarRef = useRef<(() => void) | null>(null);
-  const registrarContinuar = useCallback((accion: () => void) => {
+  const continuarRef = useRef<(() => void | Promise<void>) | null>(null);
+  const registrarContinuar = useCallback((accion: () => void | Promise<void>) => {
     continuarRef.current = accion;
   }, []);
 
@@ -451,7 +451,7 @@ function ArranquePublico({ token }: { token: string }) {
             token={token}
             fechaSalida={fechaSalida}
             onGuardar={guardarTitular}
-            onContinuar={() => void avanzar("titular")}
+            onContinuar={() => avanzar("titular")}
             registrarContinuar={registrarContinuar}
             errorServidor={errorPaso ?? undefined}
             erroresServidor={erroresPaso}
@@ -468,7 +468,7 @@ function ArranquePublico({ token }: { token: string }) {
             documentoMenores={documentoMenores}
             requiereAutorizacionMenores={requiereAutorizacion}
             onGuardar={guardarAcompanantes}
-            onContinuar={() => void avanzar("acompanantes")}
+            onContinuar={() => avanzar("acompanantes")}
             registrarContinuar={registrarContinuar}
             errorServidor={errorPaso ?? undefined}
             erroresServidor={erroresPaso}
@@ -492,7 +492,7 @@ function ArranquePublico({ token }: { token: string }) {
             agotadas={reserva.opciones_agotadas}
             onCambiar={(respuestas) => void guardarRespuestas(respuestas)}
             onGuardar={(respuestas) => void guardarRespuestas(respuestas)}
-            onContinuar={() => void avanzar("preguntas")}
+            onContinuar={() => avanzar("preguntas")}
             registrarContinuar={registrarContinuar}
             errorServidor={errorPaso ?? undefined}
             detallesServidor={detallesPaso}
@@ -626,7 +626,16 @@ function ArranquePublico({ token }: { token: string }) {
     pantalla === "titular" || pantalla === "acompanantes" || pantalla === "preguntas"
       ? {
           etiqueta: "Continuar",
-          onClick: () => continuarRef.current?.(),
+          onClick: () => {
+            const accion = continuarRef.current;
+            if (!accion || continuarCargando) return;
+            setContinuarCargando(true);
+            // La acción incluye el autoguardado previo (foto en base64 puede
+            // tardar segundos en red móvil): el spinner cubre todo el trayecto.
+            Promise.resolve(accion())
+              .catch(() => {})
+              .finally(() => setContinuarCargando(false));
+          },
           loading: continuarCargando,
         }
       : undefined;

@@ -33,8 +33,8 @@ export interface AcompanantesProps {
   requiereAutorizacionMenores: boolean;
   /** Autoguardado: envía el reemplazo completo de pasajeros. */
   onGuardar: (pasajeros: Pasajero[]) => void | Promise<void>;
-  onContinuar: () => void;
-  registrarContinuar?: ((accion: () => void) => void) | undefined;
+  onContinuar: () => void | Promise<unknown>;
+  registrarContinuar?: ((accion: () => void | Promise<void>) => void) | undefined;
   erroresServidor?: Record<string, string> | undefined;
   errorServidor?: string | undefined;
 }
@@ -379,7 +379,7 @@ export function Acompanantes({
     // Se espera el guardado (incluidas las fotos) antes de completar el paso:
     // si no, el servidor rechazaría el paso por falta de las fotos.
     await Promise.resolve(guardar(pasajeros));
-    onContinuar();
+    await Promise.resolve(onContinuar());
   };
 
   useEffect(() => {

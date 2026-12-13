@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Pencil } from "lucide-react";
+import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import {
@@ -34,12 +35,12 @@ export interface TitularProps {
   /** Autoguardado del borrador (se llama al salir de un campo). */
   onGuardar: (datos: DatosTitular) => void | Promise<void>;
   /** Continúa al paso siguiente. */
-  onContinuar: () => void;
+  onContinuar: () => void | Promise<unknown>;
   /**
    * Permite que la barra de acción del shell dispare el «Continuar» de esta
    * pantalla (el shell no conoce la validación).
    */
-  registrarContinuar?: ((accion: () => void) => void) | undefined;
+  registrarContinuar?: ((accion: () => void | Promise<void>) => void) | undefined;
   /** Errores del servidor mapeados por campo (UX-16). */
   erroresServidor?: Record<string, string> | undefined;
   /** Mensaje de error del servidor (red o negocio). */
@@ -287,6 +288,10 @@ export function Titular({
           rellenar("contacto_emergencia_telefono", datos.contacto_emergencia_telefono);
           if (!cambio) return;
           setFormulario(siguiente);
+          // Un correo distinto al verificado invalida la verificación (la
+          // misma regla que en `actualizar`); el servidor la heredará de
+          // nuevo si ese correo ya pasó OTP con este documento.
+          if (siguiente.correo !== actual.correo) setCorreoVerificado(false);
           // Los campos rellenados dejan de estar en falta.
           setErrores((previos) => {
             const copia = { ...previos };
@@ -451,6 +456,10 @@ export function Titular({
         } por corregir: ${mensajesDetallados.join(", ")}`,
       );
 
+      // El resumen `anuncio` es sólo para lectores de pantalla: en móvil el
+      // scroll al primer error puede no notarse y el botón parece "trabado".
+      toast.error(`Hay ${camposConError.length} campos por corregir`);
+
       // Desplazamiento animado sólo al enviar (no mientras se escribe).
       desplazarAErrores(camposConError);
 
@@ -474,12 +483,14 @@ export function Titular({
       const mensaje = "Verifica tu correo electrónico para continuar";
       setErrores((previos) => ({ ...previos, correo: mensaje }));
       setAnuncio(`Hay 1 campo por corregir: ${ETIQUETA_CAMPO.correo}: ${mensaje}`);
+      // En pantalla pequeña el desplazamiento al campo pasa desapercibido.
+      toast.error(mensaje);
       desplazarAErrores(["correo"]);
       return;
     }
 
     setAnuncio("");
-    onContinuar();
+    await Promise.resolve(onContinuar());
   };
 
   // La barra de acción del shell dispara esta misma acción.
