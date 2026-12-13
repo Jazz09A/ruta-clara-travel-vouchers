@@ -3388,6 +3388,16 @@ const admin: ApiSurface["admin"] = {
     return nueva;
   },
 
+  async publicarFecha(id) {
+    const fecha = db().fechas.find((f) => f.id === id);
+    if (!fecha) throw err(404, "NO_ENCONTRADO", "No encontramos esa salida.");
+    if (fecha.estado !== "borrador") {
+      throw err(409, "TRANSICION_INVALIDA", `No se puede publicar desde ${fecha.estado}.`);
+    }
+    fecha.estado = "publicada";
+    return { ok: true as const };
+  },
+
   async cerrarFecha(id, body) {
     const datos = db();
     const fecha = datos.fechas.find((f) => f.id === id);
