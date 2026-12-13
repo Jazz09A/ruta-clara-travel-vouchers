@@ -160,6 +160,17 @@ function FichaTour() {
     },
   });
 
+  const publicarFecha = useMutation({
+    mutationFn: (idFecha: string) => api.admin.publicarFecha(idFecha),
+    onSuccess: async () => {
+      setMensaje("Publicamos la salida. Ya se puede reservar.");
+      await refrescar();
+    },
+    onError: (fallo) => {
+      setProblema(fallo instanceof Error ? fallo.message : "No pudimos publicar la salida.");
+    },
+  });
+
   const cerrarFecha = useMutation({
     mutationFn: (idFecha: string) => api.admin.cerrarFecha(idFecha, { expirar_pendientes: true }),
     onSuccess: async () => {
@@ -400,6 +411,17 @@ function FichaTour() {
                               <Settings2 aria-hidden="true" />
                               Editar
                             </Button>
+                            {fecha.estado === "borrador" ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="min-h-11"
+                                onClick={() => publicarFecha.mutate(fecha.id)}
+                                disabled={publicarFecha.isPending}
+                              >
+                                Publicar
+                              </Button>
+                            ) : null}
                             {fecha.estado === "publicada" ? (
                               <Button
                                 type="button"

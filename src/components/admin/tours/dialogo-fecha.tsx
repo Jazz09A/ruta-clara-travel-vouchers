@@ -45,6 +45,14 @@ const ETIQUETA_ESTADO: Record<EstadoFecha, string> = {
   cancelada: "Cancelada",
 };
 
+/** Transiciones válidas: borrador↔publicada, publicada→cerrada, cerrada→publicada. Cancelar va por su flujo propio. */
+const OPCIONES_ESTADO: Record<EstadoFecha, EstadoFecha[]> = {
+  borrador: ["borrador", "publicada"],
+  publicada: ["publicada", "cerrada"],
+  cerrada: ["cerrada", "publicada"],
+  cancelada: ["cancelada"],
+};
+
 /**
  * Diálogo de creación y edición de una **fecha de salida**.
  *
@@ -75,6 +83,9 @@ export function DialogoFecha({
 
   const cuposNumero = Number.parseInt(cupos, 10);
   const cuposValidos = Number.isFinite(cuposNumero) && cuposNumero > 0;
+  const opcionesEstado: EstadoFecha[] = fecha
+    ? OPCIONES_ESTADO[fecha.estado]
+    : ["borrador", "publicada"];
 
   return (
     <Dialog open={abierto} onOpenChange={onAbiertoChange}>
@@ -152,15 +163,20 @@ export function DialogoFecha({
 
           <Campo id="estado-salida" etiqueta="Estado de la salida" ayuda={ETIQUETA_ESTADO[estado]}>
             {(props) => (
-              <Select value={estado} onValueChange={(valor) => setEstado(valor as EstadoFecha)}>
+              <Select
+                value={estado}
+                onValueChange={(valor) => setEstado(valor as EstadoFecha)}
+                disabled={opcionesEstado.length < 2}
+              >
                 <SelectTrigger {...props} className="min-h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="borrador">{ETIQUETA_ESTADO.borrador}</SelectItem>
-                  <SelectItem value="publicada">{ETIQUETA_ESTADO.publicada}</SelectItem>
-                  <SelectItem value="cerrada">{ETIQUETA_ESTADO.cerrada}</SelectItem>
-                  <SelectItem value="cancelada">{ETIQUETA_ESTADO.cancelada}</SelectItem>
+                  {opcionesEstado.map((opcion) => (
+                    <SelectItem key={opcion} value={opcion}>
+                      {ETIQUETA_ESTADO[opcion]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             )}

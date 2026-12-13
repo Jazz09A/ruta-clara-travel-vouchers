@@ -731,6 +731,9 @@ const admin = {
   guardarFecha: (body: Partial<FechaTour> & { tour_id: string }) =>
     peticion("/adminfx/fechas", { metodo: "POST", admin: true, body }),
 
+  publicarFecha: (id: string) =>
+    peticion(`/adminfx/fechas/${id}/publicar`, { metodo: "POST", admin: true }),
+
   cerrarFecha: (id: string, body: { expirar_pendientes: boolean; motivo?: string }) =>
     peticion(`/adminfx/fechas/${id}/cerrar`, { metodo: "POST", admin: true, body }),
 

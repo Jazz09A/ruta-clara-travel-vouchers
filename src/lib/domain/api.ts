@@ -594,6 +594,7 @@ export interface ApiAdmin {
 
   fechas(tour_id: string): Promise<FechaTour[]>;
   guardarFecha(body: Partial<FechaTour> & { tour_id: string }): Promise<FechaTour>;
+  publicarFecha(id: string): Promise<{ ok: true }>;
   cerrarFecha(
     id: string,
     body: { expirar_pendientes: boolean; motivo?: string },
