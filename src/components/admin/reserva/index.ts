@@ -21,6 +21,7 @@ export { PanelFirma, type PanelFirmaProps } from "./PanelFirma";
 export { PanelVoucher, type PanelVoucherProps } from "./PanelVoucher";
 export { PanelNotas, type PanelNotasProps } from "./PanelNotas";
 export { DialogoMotivo, type DialogoMotivoProps } from "./DialogoMotivo";
+export { DialogoEnlaceGenerado, type DialogoEnlaceGeneradoProps } from "./DialogoEnlaceGenerado";
 export { DialogoRevelarDato, type DialogoRevelarDatoProps } from "./DialogoRevelarDato";
 export {
   DialogoCancelarReserva,

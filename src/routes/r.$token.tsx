@@ -6,7 +6,7 @@ import { Loader2, WifiOff } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { esApiError } from "@/lib/domain/api";
-import type { PasoActual, ResumenReserva } from "@/lib/domain/types";
+import type { DetalleError, PasoActual, ResumenReserva } from "@/lib/domain/types";
 import { ETAPAS_RESERVA, MARCA } from "@/lib/brand";
 import { formatCountdown } from "@/lib/format";
 import { api } from "@/lib/api";
@@ -76,6 +76,29 @@ const PANTALLA_POR_PASO: Record<PasoActual, Pantalla> = {
 
 const ORDEN_ETAPAS = ["titular", "acompanantes", "preguntas", "resumen", "terminos", "firma"];
 
+/** Detalle de error del servidor ya normalizado para la UI. */
+export interface DetallePaso {
+  campo: string;
+  ref: string | null;
+  mensaje: string;
+}
+
+/**
+ * El contrato del servidor es `campo` + `pasajero_ref` por separado. Se
+ * acepta además el formato legado `pasajero:<ref>:<campo>` para no romper
+ * durante el despliegue escalonado backend/frontend.
+ */
+function normalizarDetalle(detalle: DetalleError): DetallePaso {
+  if (detalle.pasajero_ref) {
+    return { campo: detalle.campo, ref: detalle.pasajero_ref, mensaje: detalle.mensaje };
+  }
+  const legado = /^pasajero:([^:]+):(.+)$/.exec(detalle.campo ?? "");
+  if (legado) {
+    return { campo: legado[2] ?? detalle.campo, ref: legado[1] ?? null, mensaje: detalle.mensaje };
+  }
+  return { campo: detalle.campo, ref: null, mensaje: detalle.mensaje };
+}
+
 const TITULO_POR_PANTALLA: Record<Pantalla, string> = {
   bienvenida: "Revisa tu salida",
   titular: "Datos del titular",
@@ -140,6 +163,9 @@ function ArranquePublico({ token }: { token: string }) {
   // Errores de validación por campo que devuelve el servidor (422 con
   // `detalles`), para pintarlos junto a su campo y desplazar la vista hasta él.
   const [erroresPaso, setErroresPaso] = useState<Record<string, string>>({});
+  // Los mismos detalles ya normalizados (`campo` + `ref`): la pantalla de
+  // preguntas los convierte en resumen navegable y foco al campo exacto.
+  const [detallesPaso, setDetallesPaso] = useState<DetallePaso[]>([]);
   const [continuarCargando, setContinuarCargando] = useState(false);
   const [iniciando, setIniciando] = useState(false);
   const [errorInicio, setErrorInicio] = useState<string | null>(null);
@@ -276,6 +302,7 @@ function ArranquePublico({ token }: { token: string }) {
     if (!destino) return;
     setErrorPaso(null);
     setErroresPaso({});
+    setDetallesPaso([]);
     setPasoForzado(destino);
   };
 
@@ -291,6 +318,7 @@ function ArranquePublico({ token }: { token: string }) {
     setContinuarCargando(true);
     setErrorPaso(null);
     setErroresPaso({});
+    setDetallesPaso([]);
     try {
       await completarPaso(paso, payload);
       setPasoForzado(null);
@@ -312,12 +340,18 @@ function ArranquePublico({ token }: { token: string }) {
       // se informa el primero en el aviso general.
       if (esApiError(error) && error.detalles?.length) {
         const porCampo: Record<string, string> = {};
+        const normalizados: DetallePaso[] = [];
         for (const detalle of error.detalles) {
           if (detalle.campo && detalle.mensaje) {
-            porCampo[detalle.campo] = detalle.mensaje;
+            const normalizado = normalizarDetalle(detalle);
+            porCampo[
+              normalizado.ref ? `${normalizado.campo}@${normalizado.ref}` : normalizado.campo
+            ] = normalizado.mensaje;
+            normalizados.push(normalizado);
           }
         }
         setErroresPaso(porCampo);
+        setDetallesPaso(normalizados);
         setErrorPaso(error.detalles[0]?.mensaje ?? mensajeDeError(error));
         return false;
       }
@@ -461,6 +495,7 @@ function ArranquePublico({ token }: { token: string }) {
             onContinuar={() => void avanzar("preguntas")}
             registrarContinuar={registrarContinuar}
             errorServidor={errorPaso ?? undefined}
+            detallesServidor={detallesPaso}
           />
         );
 
@@ -771,6 +806,9 @@ function mensajeDeError(error: unknown): string {
   }
   if (error instanceof Error && error.message === "sin_conexion") {
     return "No pudimos conectar. Revisa tu internet; tus datos están guardados";
+  }
+  if (error instanceof Error && error.message === "guardado_fallido") {
+    return "No pudimos guardar tus últimas respuestas. Revisa tu conexión e inténtalo de nuevo";
   }
   return "No pudimos completar la acción. Intenta de nuevo";
 }

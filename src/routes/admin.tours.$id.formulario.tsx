@@ -58,6 +58,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEsEscritorio } from "@/lib/hooks/use-media-query";
 import { useEstadoGuardado } from "@/lib/hooks/use-conexion";
 import { TIPOS_SOPORTADOS, esCampoComida, esCampoPuntoSalida } from "@/lib/domain/form-engine";
+import { camposComidaPorDia, resolverDiasTour, tieneComidasDeclaradas } from "@/lib/domain/comidas";
 import type { CampoDef, Categoria, Formulario, Respuesta, TipoCampo } from "@/lib/domain/types";
 import { formatTime } from "@/lib/format";
 import { api } from "@/lib/api";
@@ -131,6 +132,13 @@ function ConstructorFormulario() {
   const { data: puntosSalida = [] } = useQuery({
     queryKey: ["puntos-salida"],
     queryFn: () => api.admin.puntosSalida(),
+    staleTime: 60_000,
+  });
+  // Datos del tour (tipo y duración) para ofrecer las comidas por día.
+  const { data: datosTour } = useQuery({
+    queryKey: ["admin", "tour", id],
+    queryFn: () => api.admin.tour(id),
+    enabled: puedeVer,
     staleTime: 60_000,
   });
   const comidasDeshabilitadas = configDatos?.config.comidas_deshabilitadas ?? true;
@@ -252,6 +260,43 @@ function ConstructorFormulario() {
     setSeleccionado(nuevo.id);
     setAgregarAbierto(false);
   };
+
+  /**
+   * Comidas por día que aplican a este tour (sólo con pernocta y comidas
+   * declaradas en las inclusiones). Los ids son los estables del servidor.
+   */
+  const tourActual = datosTour?.tour ?? null;
+  const comidasPorDia = React.useMemo(() => {
+    if (!tourActual) return [];
+    const dias = resolverDiasTour({
+      tipo: tourActual.tipo,
+      duracion_dias: tourActual.duracion_dias ?? null,
+      duracion_noches: tourActual.duracion_noches ?? null,
+      incluye: tourActual.incluye ?? [],
+      referencia: `${tourActual.clave ?? ""} ${tourActual.nombre}`,
+    });
+    if (!dias || !tieneComidasDeclaradas(tourActual.incluye ?? [])) return [];
+    return camposComidaPorDia(dias.dias, dias.noches);
+  }, [tourActual]);
+
+  const agregarComidasPorDia = () => {
+    const cantidad = comidasPorDia.length;
+    setCampos((previos) => {
+      const presentes = new Set(previos.map((campo) => campo.id));
+      return [...previos, ...comidasPorDia.filter((campo) => !presentes.has(campo.id))];
+    });
+    setAgregarAbierto(false);
+    setMensaje(
+      cantidad > 0
+        ? "Agregamos las comidas por día. Ajusta las opciones de cada pregunta."
+        : "Este tour ya tiene las comidas por día.",
+    );
+  };
+
+  const comidasFaltantes = React.useMemo(
+    () => comidasPorDia.filter((c) => !campos.some((otro) => otro.id === c.id)).length,
+    [comidasPorDia, campos],
+  );
 
   const eliminarCampo = () => {
     if (!seleccionado) return;
@@ -746,6 +791,27 @@ function ConstructorFormulario() {
                 ))}
               </ul>
             </div>
+
+            {comidasPorDia.length > 0 ? (
+              <div>
+                <p className="mb-2 text-sm font-semibold text-foreground">Comidas por día</p>
+                <button
+                  type="button"
+                  onClick={agregarComidasPorDia}
+                  disabled={comidasFaltantes === 0}
+                  className="w-full rounded-xl border border-border px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <span className="block text-sm font-semibold text-foreground">
+                    Desayuno, almuerzo y cena por día
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {comidasFaltantes > 0
+                      ? `${comidasFaltantes} preguntas por agregar: el cliente elige una comida por día y momento, y cada elección aparece en el manifiesto y la cocina.`
+                      : "Ya están todas en el formulario."}
+                  </span>
+                </button>
+              </div>
+            ) : null}
 
             <div>
               <p className="mb-2 text-sm font-semibold text-foreground">Empezar de cero</p>

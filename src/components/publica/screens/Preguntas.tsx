@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, CircleCheck, TriangleAlert } from "lucide-react";
 
 import type { RespuestasFormulario } from "@/lib/domain/api";
@@ -6,6 +6,7 @@ import {
   aplicarValorDefecto,
   evaluarCampos,
   type ContextoMotor,
+  type ErrorFormulario,
   validarFormulario,
 } from "@/lib/domain/form-engine";
 import type { CampoDef, Categoria, Pasajero, Respuesta } from "@/lib/domain/types";
@@ -29,6 +30,12 @@ export interface PreguntasProps {
   /** Opciones agotadas: `"campoId:valor" -> true`. */
   agotadas?: Record<string, boolean> | undefined;
   errorServidor?: string | undefined;
+  /**
+   * Detalles del 422 del servidor al completar el paso, ya normalizados
+   * (`campo` + `ref`): se muestran en el resumen navegable igual que los
+   * errores de la validación local.
+   */
+  detallesServidor?: { campo: string; ref: string | null; mensaje: string }[] | undefined;
 }
 
 /** Un valor está vacío si no hay nada que mostrar. */
@@ -75,6 +82,7 @@ export function Preguntas({
   registrarContinuar,
   agotadas,
   errorServidor,
+  detallesServidor,
 }: PreguntasProps) {
   const [respuestasLocales, setRespuestasLocales] = useState<RespuestasFormulario>(respuestas);
   const [errores, setErrores] = useState<Record<string, string>>({});
@@ -196,22 +204,28 @@ export function Preguntas({
     setModoCompartido(siguienteModo);
 
     if (compartido) {
-      // Vuelve a una sola respuesta: se toma la del primer pasajero.
+      // Vuelve a una sola respuesta: se toma la del primer pasajero (si no,
+      // se conserva la global que ya existía). Las demás respuestas de cada
+      // pasajero no se tocan: antes este bloque reconstruía por_pasajero sólo
+      // con quienes tenían el campo y borraba el resto.
       const primer = pasajeros[0];
-      const valor = primer
-        ? respuestasLocales.por_pasajero[primer.ref_cliente]?.[campoId]
-        : undefined;
+      const valor =
+        (primer ? respuestasLocales.por_pasajero[primer.ref_cliente]?.[campoId] : undefined) ??
+        respuestasLocales.globales[campoId] ??
+        null;
       const porPasajero: Record<string, Record<string, Respuesta>> = {};
-      for (const pasajero of pasajeros) {
-        const propias = respuestasLocales.por_pasajero[pasajero.ref_cliente];
-        if (!propias || !(campoId in propias)) continue;
+      for (const [ref, propias] of Object.entries(respuestasLocales.por_pasajero)) {
+        if (!(campoId in propias)) {
+          porPasajero[ref] = propias;
+          continue;
+        }
         const copia = { ...propias };
         delete copia[campoId];
-        porPasajero[pasajero.ref_cliente] = copia;
+        porPasajero[ref] = copia;
       }
       const siguiente: RespuestasFormulario = {
         ...respuestasLocales,
-        globales: { ...respuestasLocales.globales, [campoId]: valor ?? null },
+        globales: { ...respuestasLocales.globales, [campoId]: valor },
         por_pasajero: porPasajero,
       };
       setRespuestasLocales(siguiente);
@@ -238,13 +252,14 @@ export function Preguntas({
     cambiarPasajero(ref, campoId, valor);
   };
 
-  const continuar = () => {
-    const resultado = validarFormulario(ctx);
-    if (!resultado.ok) {
+  /** Pinta una lista de errores (local o del servidor): resumen navegable,
+   *  acordeones abiertos y foco/scroll al primer campo con error. */
+  const aplicarErrores = useCallback(
+    (lista: ErrorFormulario[]) => {
       const nuevosErrores: Record<string, string> = {};
       const resumen: ErrorPreguntas[] = [];
       const refsConError = new Set<string>();
-      for (const error of resultado.errores) {
+      for (const error of lista) {
         const clave = error.pasajero_ref ? `${error.campo}@${error.pasajero_ref}` : error.campo;
         if (!nuevosErrores[clave]) nuevosErrores[clave] = error.mensaje;
         if (error.pasajero_ref) refsConError.add(error.pasajero_ref);
@@ -264,14 +279,14 @@ export function Preguntas({
       setErrores(nuevosErrores);
       setResumenErrores(resumen);
       setAnuncio(
-        `Hay ${resultado.errores.length} ${resultado.errores.length === 1 ? "pregunta" : "preguntas"} por corregir`,
+        `Hay ${lista.length} ${lista.length === 1 ? "pregunta" : "preguntas"} por corregir`,
       );
 
       // Se abren TODOS los pasajeros con errores (antes sólo el primero).
       setAbiertos((previos) => [...new Set([...previos, ...refsConError])]);
 
       // El foco va a la primera pregunta con error, en SU pasajero.
-      const primero = resultado.errores[0];
+      const primero = lista[0];
       if (primero) {
         window.requestAnimationFrame(() =>
           window.requestAnimationFrame(() => {
@@ -284,6 +299,27 @@ export function Preguntas({
           }),
         );
       }
+    },
+    [campos, pasajeros],
+  );
+
+  // El 422 del servidor al completar el paso trae `campo` + `ref` ya
+  // normalizados: se pintan igual que la validación local (resumen + foco).
+  useEffect(() => {
+    if (!detallesServidor?.length) return;
+    aplicarErrores(
+      detallesServidor.map((d) => ({
+        campo: d.campo,
+        pasajero_ref: d.ref ?? undefined,
+        mensaje: d.mensaje,
+      })),
+    );
+  }, [detallesServidor, aplicarErrores]);
+
+  const continuar = () => {
+    const resultado = validarFormulario(ctx);
+    if (!resultado.ok) {
+      aplicarErrores(resultado.errores);
       return;
     }
 

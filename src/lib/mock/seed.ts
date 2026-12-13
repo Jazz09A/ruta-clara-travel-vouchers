@@ -563,6 +563,13 @@ function crearTours(ahora: number): Tour[] {
         },
         { hora: "20:30", titulo: "Llegada a Caracas", detalle: "Fin del servicio." },
       ],
+      cenas: [
+        {
+          hora: "19:30",
+          titulo: "Cena en el hotel",
+          detalle: "Cena de grupo con el acompañante, incluida en el plan.",
+        },
+      ],
       incluye: [
         "Transporte ida y vuelta desde Caracas",
         "Una noche de alojamiento en hotel tres estrellas",

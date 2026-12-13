@@ -42,10 +42,15 @@ export const MENSAJE_OPCION_AGOTADA = "Esta opción se agotó. Elige otra";
  * Incluye los ids de los formularios anteriores a la marca `grupo`, para que
  * las definiciones ya publicadas se comporten igual sin republicarlas.
  */
-const CAMPOS_COMIDA_LEGADO: ReadonlySet<string> = new Set(["almuerzo", "menu_infantil"]);
+const CAMPOS_COMIDA_LEGADO: ReadonlySet<string> = new Set([
+  "almuerzo",
+  "menu_infantil",
+  "desayuno",
+  "sabor_desayuno",
+]);
 
 export function esCampoComida(campo: CampoDef): boolean {
-  return campo.grupo === "comida" || CAMPOS_COMIDA_LEGADO.has(campo.id);
+  return campo.grupo === "comida" || campo.comida != null || CAMPOS_COMIDA_LEGADO.has(campo.id);
 }
 
 /**

@@ -24,6 +24,7 @@ import {
 import { EditorCondicion } from "./editor-condicion";
 import { EditorOpciones } from "./editor-opciones";
 import { generarIdCampo } from "./biblioteca-campos";
+import { ETIQUETA_MOMENTO_COMIDA } from "@/lib/domain/comidas";
 import type { ProblemaCampo } from "./validacion";
 import type { AlcanceCampo, CampoDef, Categoria, PuntoSalida, TipoCampo } from "@/lib/domain/types";
 import { TIPOS_SOPORTADOS, esCampoComida, esCampoPuntoSalida } from "@/lib/domain/form-engine";
@@ -244,6 +245,13 @@ export function EditorCampo({
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
           Esta pregunta está oculta para el cliente mientras la selección de comida esté
           deshabilitada en la configuración. Aquí se conserva y se puede seguir editando.
+        </p>
+      ) : null}
+
+      {campo.comida ? (
+        <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          La elección del cliente llena la columna «Día {campo.comida.dia} ·{" "}
+          {ETIQUETA_MOMENTO_COMIDA[campo.comida.momento]}» del manifiesto y de la hoja de cocina.
         </p>
       ) : null}
 

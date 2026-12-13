@@ -23,6 +23,7 @@ import {
   CabeceraReserva,
   DialogoCancelarReserva,
   DialogoEditarDatos,
+  DialogoEnlaceGenerado,
   DialogoExtenderHold,
   DialogoMotivo,
   DialogoPagoEfectivo,
@@ -62,6 +63,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatRelative, formatUsd } from "@/lib/format";
+import { MARCA } from "@/lib/brand";
 import { TRANSICIONES } from "@/lib/domain/state-machine";
 import type { FechaTour, Pago } from "@/lib/domain/types";
 import { useEsEscritorio } from "@/lib/hooks/use-media-query";
@@ -85,6 +87,7 @@ export const Route = createFileRoute("/admin/reservas/$id")({
 type DialogoActivo =
   | "ninguno"
   | "regenerar-enlace"
+  | "enlace-generado"
   | "revocar-enlace"
   | "extender-hold"
   | "reactivar"
@@ -129,6 +132,10 @@ function DetalleReserva() {
   const [campoRevelado, setCampoRevelado] = React.useState<CampoRevelable>("documento");
   const [notas, setNotas] = React.useState("");
   const [guardandoNotas, setGuardandoNotas] = React.useState(false);
+  const [enlaceNuevo, setEnlaceNuevo] = React.useState<{
+    url: string;
+    whatsappUrl?: string;
+  } | null>(null);
 
   const tituloRef = React.useRef<HTMLHeadingElement>(null);
   const revelado = useReveloTemporal();
@@ -160,6 +167,13 @@ function DetalleReserva() {
     queryKey: ["admin", "puntos-salida"],
     queryFn: () => api.admin.puntosSalida(),
     enabled: puedeVer,
+  });
+
+  const consultaConfiguracion = useQuery({
+    queryKey: ["admin", "configuracion"],
+    queryFn: () => api.admin.configuracion(),
+    enabled: puedeVer,
+    staleTime: 300_000,
   });
 
   React.useEffect(() => {
@@ -242,6 +256,7 @@ function DetalleReserva() {
     setSimulacion(null);
     setPagoAReembolsar(null);
     setPasajeroRevelado(null);
+    setEnlaceNuevo(null);
   }, []);
 
   const abrirCancelar = React.useCallback(async () => {
@@ -828,11 +843,35 @@ function DetalleReserva() {
         onConfirmar={() => {
           void ejecutar("regenerar-enlace", async () => {
             const resultado = await api.admin.regenerarEnlace(id, { motivo: motivo.trim() });
-            return `Enlace nuevo: ${resultado.enlace}`;
-          }).then(() => {
-            cerrarDialogo();
+            // El backend devuelve la ruta relativa; el mock ya manda absoluta.
+            const url = new URL(resultado.enlace, window.location.origin).href;
+            const whatsappAgencia =
+              consultaConfiguracion.data?.config.whatsapp_agencia?.trim() ||
+              consultaConfiguracion.data?.config.agencia_whatsapp ||
+              MARCA.whatsapp;
+            setEnlaceNuevo({
+              url,
+              whatsappUrl: `https://wa.me/${whatsappAgencia.replace(/\D/g, "")}?text=${encodeURIComponent(
+                `Hola, te compartimos el enlace para tu reserva: ${url}`,
+              )}`,
+            });
+            return "Enlace regenerado.";
+          }).then((ok) => {
+            if (ok) {
+              setMotivo("");
+              setDialogo("enlace-generado");
+            }
           });
         }}
+      />
+
+      <DialogoEnlaceGenerado
+        abierto={dialogo === "enlace-generado" && enlaceNuevo !== null}
+        onAbiertoChange={(abierto) => {
+          if (!abierto) cerrarDialogo();
+        }}
+        enlace={enlaceNuevo?.url ?? ""}
+        whatsappUrl={enlaceNuevo?.whatsappUrl}
       />
 
       <DialogoMotivo

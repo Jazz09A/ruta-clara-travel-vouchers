@@ -144,6 +144,9 @@ export interface BloqueItinerario {
   detalle: string;
 }
 
+/** Cena del viaje: misma forma que un bloque de itinerario (sólo con pernocta). */
+export type BloqueCena = BloqueItinerario;
+
 export interface PuntoAbordaje {
   id: string;
   /** Clave del catálogo global de puntos (`guatire_castillejo`…). */
@@ -206,6 +209,7 @@ export interface Tour {
   notas?: string[];
   descripcion: string;
   itinerario: BloqueItinerario[];
+  cenas?: BloqueCena[];
   incluye: string[];
   no_incluye: string[];
   imagenes: string[];
@@ -259,6 +263,7 @@ export interface DocumentoTour {
   incluye: string[];
   no_incluye: string[];
   itinerario: DocumentoItinerario[];
+  cenas?: DocumentoItinerario[];
   notas: string[];
 }
 
@@ -315,6 +320,9 @@ export type TarifaPublica = Omit<Tarifa, "precio_usd">;
 export type TipoCampo =
   "text" | "textarea" | "select" | "multiselect" | "checkbox" | "number" | "date" | "extra";
 
+/** Momento de comida de un día de viaje con pernocta. */
+export type MomentoComida = "desayuno" | "almuerzo" | "cena";
+
 export type AlcanceCampo = "por_pasajero" | "por_reserva";
 
 export interface OpcionCampo {
@@ -359,6 +367,12 @@ export interface CampoDef {
   permite_por_pasajero?: boolean | undefined;
   /** Marca de origen para opciones dinámicas: `puntos_salida` usa el catálogo global. */
   fuente?: string | undefined;
+  /**
+   * Comida por día de viajes con pernocta: `momento` + `dia` ordenan las
+   * columnas de los manifiestos y la cocina. Ids estables:
+   * `desayuno_dia_N`, `almuerzo_dia_N`, `cena_dia_N`.
+   */
+  comida?: { momento: MomentoComida; dia: number } | undefined;
   /**
    * Puntos del catálogo que NO se pueden elegir (p. ej. los de Caracas),
    * agrupados por ciudad y mostrados sólo como referencia en el formulario.
@@ -938,6 +952,8 @@ export type CodigoError =
 
 export interface DetalleError {
   campo: string;
+  /** Ref del pasajero (`ref_cliente`) cuando el error es de uno en concreto. */
+  pasajero_ref?: string;
   mensaje: string;
 }
 
