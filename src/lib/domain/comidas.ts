@@ -80,6 +80,10 @@ export function tieneComidasDeclaradas(incluye: string[]): boolean {
   return incluye.some((i) => /desayuno|almuerzo|cena/i.test(i));
 }
 
+function tieneDesayunoEmpanadas(incluye: string[]): boolean {
+  return incluye.some((i) => /desayuno|empanada/i.test(i));
+}
+
 const OPCIONES_DESAYUNO = [
   { valor: "cazon", label: "Cazón" },
   { valor: "molida", label: "Molida" },
@@ -142,6 +146,77 @@ export function camposComidaPorDia(dias: number, noches: number): CampoDef[] {
     if (dia <= noches) campos.push(campoComidaDia("cena", dia));
   }
   return campos;
+}
+
+/**
+ * Régimen de comidas del tour — espejo de `resolverRegimenComidas` del
+ * servidor: `por_dia` con pernocta y comidas declaradas, `sencilla` para
+ * los full days y `sin_comidas` cuando el plan no incluye comida
+ * seleccionable (p. ej. el plan básico).
+ */
+export type RegimenComidas =
+  | { tipo: "sin_comidas" }
+  | { tipo: "sencilla"; desayuno: boolean; almuerzo: boolean }
+  | { tipo: "por_dia"; dias: number; noches: number };
+
+export function resolverRegimenComidas(opts: {
+  tipo?: TipoTour | string | null;
+  duracion_dias?: number | null;
+  duracion_noches?: number | null;
+  incluye?: string[];
+  referencia?: string | null;
+}): RegimenComidas {
+  const porDia = resolverDiasTour(opts);
+  if (porDia) {
+    return tieneComidasDeclaradas(opts.incluye ?? [])
+      ? { tipo: "por_dia", dias: porDia.dias, noches: porDia.noches }
+      : { tipo: "sin_comidas" };
+  }
+  const incluye = opts.incluye ?? [];
+  const desayuno = tieneDesayunoEmpanadas(incluye);
+  const almuerzo = tieneComidasDeclaradas(incluye);
+  if (!desayuno && !almuerzo) return { tipo: "sin_comidas" };
+  return { tipo: "sencilla", desayuno, almuerzo };
+}
+
+function campoDesayuno(): CampoDef {
+  return {
+    id: "desayuno",
+    label: "Desayuno",
+    ayuda: "El desayuno incluye empanadas: elige un sabor para cada pasajero.",
+    tipo: "select",
+    alcance: "por_pasajero",
+    obligatorio: true,
+    aplica_a: ["Adulto", "Tercera Edad", "Niño"],
+    grupo: "comida",
+    opciones: OPCIONES_DESAYUNO.map((o) => ({ ...o })),
+  };
+}
+
+function campoAlmuerzo(): CampoDef {
+  return {
+    id: "almuerzo",
+    label: "Selección de almuerzo",
+    ayuda: "El menú se sirve al mediodía, en el destino.",
+    tipo: "select",
+    alcance: "por_pasajero",
+    obligatorio: true,
+    aplica_a: ["Adulto", "Tercera Edad", "Niño"],
+    grupo: "comida",
+    opciones: OPCIONES_ALMUERZO.map((o) => ({ ...o })),
+  };
+}
+
+/** Preguntas de comida del formulario según el régimen resuelto. */
+export function camposComidas(regimen: RegimenComidas): CampoDef[] {
+  if (regimen.tipo === "por_dia") return camposComidaPorDia(regimen.dias, regimen.noches);
+  if (regimen.tipo === "sencilla") {
+    const campos: CampoDef[] = [];
+    if (regimen.desayuno) campos.push(campoDesayuno());
+    if (regimen.almuerzo) campos.push(campoAlmuerzo());
+    return campos;
+  }
+  return [];
 }
 
 export interface ComidasDeUnDia {
