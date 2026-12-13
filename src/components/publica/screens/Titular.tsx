@@ -155,6 +155,8 @@ export function Titular({
   const [errores, setErrores] = useState<Errores>({});
   const [tocados, setTocados] = useState<Partial<Record<keyof EstadoFormulario, boolean>>>({});
   const [anuncio, setAnuncio] = useState("");
+  /** `true` cuando hay cambios sin despachar al autoguardado. */
+  const sucioRef = useRef(false);
 
   /**
    * El correo debe verificarse por OTP antes de avanzar. Si el servidor ya
@@ -288,6 +290,7 @@ export function Titular({
           rellenar("contacto_emergencia_telefono", datos.contacto_emergencia_telefono);
           if (!cambio) return;
           setFormulario(siguiente);
+          sucioRef.current = true;
           // Un correo distinto al verificado invalida la verificación (la
           // misma regla que en `actualizar`); el servidor la heredará de
           // nuevo si ese correo ya pasó OTP con este documento.
@@ -365,6 +368,7 @@ export function Titular({
     formulario.contacto_emergencia_telefono === formulario.telefono;
 
   const actualizar = (campo: keyof EstadoFormulario, valor: string) => {
+    sucioRef.current = true;
     setFormulario((previo) => {
       const siguiente: EstadoFormulario = { ...previo };
       if (campo === "tipo_doc") {
@@ -405,7 +409,10 @@ export function Titular({
     return aEnviar ? { ...base, documento_imagen: aEnviar } : base;
   };
 
-  const guardarBorrador = (foto?: FotoDocumento | null) => onGuardar(datosParaEnviar(foto));
+  const guardarBorrador = (foto?: FotoDocumento | null) => {
+    sucioRef.current = false;
+    return onGuardar(datosParaEnviar(foto));
+  };
 
   const marcarTocado = (campo: keyof EstadoFormulario) => {
     setTocados((previos) => ({ ...previos, [campo]: true }));
@@ -413,8 +420,9 @@ export function Titular({
       ...previos,
       [campo]: validarCampo(campo, formulario[campo], formulario, fechaSalida),
     }));
-    // Al salir del campo se guarda (UX-45).
-    guardarBorrador();
+    // Al salir del campo se guarda (UX-45), sólo si algo cambió: cada envío
+    // puede llevar la foto en base64 y en móvil cuesta varios segundos.
+    if (sucioRef.current) guardarBorrador();
   };
 
   const continuar = async () => {
@@ -467,7 +475,8 @@ export function Titular({
     }
 
     // Se espera el guardado (incluida la foto) antes de completar el paso:
-    // si no, el servidor rechazaría el paso por falta de la foto.
+    // si no, el servidor rechazaría el paso por falta de la foto. Además el
+    // PUT refresca `correo_verificado` heredado; la cola deduplica la foto.
     await Promise.resolve(guardarBorrador());
 
     // La verificación del correo se evalúa DESPUÉS del guardado: el servidor
