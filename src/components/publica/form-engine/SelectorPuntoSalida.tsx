@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { MessageCircle } from "lucide-react";
+import { Check, MessageCircle } from "lucide-react";
 
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { CampoDef, OpcionCampo, PuntoReferencia } from "@/lib/domain/types";
@@ -116,7 +116,7 @@ export function SelectorPuntoSalida({
                 className={cn(
                   "min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   ciudadActiva === ciudad
-                    ? "border-foreground/40 bg-muted text-foreground"
+                    ? "border-foreground/60 bg-muted text-foreground ring-2 ring-foreground/15"
                     : "border-input bg-card text-muted-foreground hover:bg-accent",
                 )}
               >
@@ -140,11 +140,15 @@ export function SelectorPuntoSalida({
                 value={opcion.valor}
                 disabled={opcion.agotada || deshabilitado}
                 className={cn(
-                  "aspect-auto h-auto min-h-11 w-full items-center justify-start gap-3 rounded-xl border border-input px-3 py-3 text-left text-sm font-medium text-foreground",
-                  "data-[state=checked]:border-foreground/40 data-[state=checked]:bg-muted data-[state=checked]:text-foreground",
+                  "group flex aspect-auto h-auto min-h-11 w-full items-center justify-start gap-3 rounded-xl border border-input px-3 py-3 text-left text-sm font-medium text-foreground",
+                  "data-[state=checked]:border-foreground/60 data-[state=checked]:bg-muted data-[state=checked]:text-foreground data-[state=checked]:ring-2 data-[state=checked]:ring-foreground/15",
                 )}
               >
                 <span className="flex-1">{opcion.label}</span>
+                <Check
+                  aria-hidden="true"
+                  className="h-5 w-5 shrink-0 text-foreground opacity-0 transition-opacity group-data-[state=checked]:opacity-100"
+                />
                 {opcion.agotada ? (
                   <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                     Agotado
