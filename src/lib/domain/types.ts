@@ -267,6 +267,9 @@ export interface DocumentoTour {
   notas: string[];
 }
 
+/** Overrides del clon: partes del documento + activación opcional. */
+export type OpcionesDuplicarTour = Partial<DocumentoTour> & { activar?: boolean };
+
 /** Requisito de activación de un tour (lo calcula el servidor). */
 export interface RequisitoTour {
   clave: string;
