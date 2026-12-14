@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
 import { Route as AdminCambiarPasswordRouteImport } from './routes/admin.cambiar-password'
@@ -57,75 +58,80 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/admin/',
-  path: '/admin/',
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminAuditoriaRoute = AdminAuditoriaRouteImport.update({
-  id: '/admin/auditoria',
-  path: '/admin/auditoria',
-  getParentRoute: () => rootRouteImport,
+  id: '/auditoria',
+  path: '/auditoria',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminCambiarPasswordRoute = AdminCambiarPasswordRouteImport.update({
-  id: '/admin/cambiar-password',
-  path: '/admin/cambiar-password',
-  getParentRoute: () => rootRouteImport,
+  id: '/cambiar-password',
+  path: '/cambiar-password',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminClientesRoute = AdminClientesRouteImport.update({
-  id: '/admin/clientes',
-  path: '/admin/clientes',
-  getParentRoute: () => rootRouteImport,
+  id: '/clientes',
+  path: '/clientes',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminConfiguracionRoute = AdminConfiguracionRouteImport.update({
-  id: '/admin/configuracion',
-  path: '/admin/configuracion',
-  getParentRoute: () => rootRouteImport,
+  id: '/configuracion',
+  path: '/configuracion',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
-  id: '/admin/login',
-  path: '/admin/login',
-  getParentRoute: () => rootRouteImport,
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminPagosRoute = AdminPagosRouteImport.update({
-  id: '/admin/pagos',
-  path: '/admin/pagos',
-  getParentRoute: () => rootRouteImport,
+  id: '/pagos',
+  path: '/pagos',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminRecuperarRoute = AdminRecuperarRouteImport.update({
-  id: '/admin/recuperar',
-  path: '/admin/recuperar',
-  getParentRoute: () => rootRouteImport,
+  id: '/recuperar',
+  path: '/recuperar',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminReportesRoute = AdminReportesRouteImport.update({
-  id: '/admin/reportes',
-  path: '/admin/reportes',
-  getParentRoute: () => rootRouteImport,
+  id: '/reportes',
+  path: '/reportes',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminReservasRoute = AdminReservasRouteImport.update({
-  id: '/admin/reservas',
-  path: '/admin/reservas',
-  getParentRoute: () => rootRouteImport,
+  id: '/reservas',
+  path: '/reservas',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminRestablecerRoute = AdminRestablecerRouteImport.update({
-  id: '/admin/restablecer',
-  path: '/admin/restablecer',
-  getParentRoute: () => rootRouteImport,
+  id: '/restablecer',
+  path: '/restablecer',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminSalidasRoute = AdminSalidasRouteImport.update({
-  id: '/admin/salidas',
-  path: '/admin/salidas',
-  getParentRoute: () => rootRouteImport,
+  id: '/salidas',
+  path: '/salidas',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminSetupRoute = AdminSetupRouteImport.update({
-  id: '/admin/setup',
-  path: '/admin/setup',
-  getParentRoute: () => rootRouteImport,
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminToursRoute = AdminToursRouteImport.update({
-  id: '/admin/tours',
-  path: '/admin/tours',
-  getParentRoute: () => rootRouteImport,
+  id: '/tours',
+  path: '/tours',
+  getParentRoute: () => AdminRoute,
 } as any)
 const DescargaVoucherRoute = DescargaVoucherRouteImport.update({
   id: '/descarga/voucher',
@@ -273,6 +279,7 @@ const AdminToursIdFormularioRoute = AdminToursIdFormularioRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/cambiar-password': typeof AdminCambiarPasswordRoute
   '/admin/clientes': typeof AdminClientesRouteWithChildren
@@ -356,6 +363,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/cambiar-password': typeof AdminCambiarPasswordRoute
   '/admin/clientes': typeof AdminClientesRouteWithChildren
@@ -402,6 +410,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/admin/auditoria'
     | '/admin/cambiar-password'
     | '/admin/clientes'
@@ -484,6 +493,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/admin/auditoria'
     | '/admin/cambiar-password'
     | '/admin/clientes'
@@ -529,23 +539,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminAuditoriaRoute: typeof AdminAuditoriaRoute
-  AdminCambiarPasswordRoute: typeof AdminCambiarPasswordRoute
-  AdminClientesRoute: typeof AdminClientesRouteWithChildren
-  AdminConfiguracionRoute: typeof AdminConfiguracionRouteWithChildren
-  AdminLoginRoute: typeof AdminLoginRoute
-  AdminPagosRoute: typeof AdminPagosRouteWithChildren
-  AdminRecuperarRoute: typeof AdminRecuperarRoute
-  AdminReportesRoute: typeof AdminReportesRoute
-  AdminReservasRoute: typeof AdminReservasRouteWithChildren
-  AdminRestablecerRoute: typeof AdminRestablecerRoute
-  AdminSalidasRoute: typeof AdminSalidasRouteWithChildren
-  AdminSetupRoute: typeof AdminSetupRoute
-  AdminToursRoute: typeof AdminToursRouteWithChildren
+  AdminRoute: typeof AdminRouteWithChildren
   DescargaVoucherRoute: typeof DescargaVoucherRoute
   RTokenRoute: typeof RTokenRoute
   VVerifTokenRoute: typeof VVerifTokenRoute
-  AdminIndexRoute: typeof AdminIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -557,103 +554,110 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/': {
       id: '/admin/'
-      path: '/admin'
+      path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/auditoria': {
       id: '/admin/auditoria'
-      path: '/admin/auditoria'
+      path: '/auditoria'
       fullPath: '/admin/auditoria'
       preLoaderRoute: typeof AdminAuditoriaRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/cambiar-password': {
       id: '/admin/cambiar-password'
-      path: '/admin/cambiar-password'
+      path: '/cambiar-password'
       fullPath: '/admin/cambiar-password'
       preLoaderRoute: typeof AdminCambiarPasswordRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/clientes': {
       id: '/admin/clientes'
-      path: '/admin/clientes'
+      path: '/clientes'
       fullPath: '/admin/clientes'
       preLoaderRoute: typeof AdminClientesRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/configuracion': {
       id: '/admin/configuracion'
-      path: '/admin/configuracion'
+      path: '/configuracion'
       fullPath: '/admin/configuracion'
       preLoaderRoute: typeof AdminConfiguracionRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/login': {
       id: '/admin/login'
-      path: '/admin/login'
+      path: '/login'
       fullPath: '/admin/login'
       preLoaderRoute: typeof AdminLoginRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/pagos': {
       id: '/admin/pagos'
-      path: '/admin/pagos'
+      path: '/pagos'
       fullPath: '/admin/pagos'
       preLoaderRoute: typeof AdminPagosRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/recuperar': {
       id: '/admin/recuperar'
-      path: '/admin/recuperar'
+      path: '/recuperar'
       fullPath: '/admin/recuperar'
       preLoaderRoute: typeof AdminRecuperarRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/reportes': {
       id: '/admin/reportes'
-      path: '/admin/reportes'
+      path: '/reportes'
       fullPath: '/admin/reportes'
       preLoaderRoute: typeof AdminReportesRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/reservas': {
       id: '/admin/reservas'
-      path: '/admin/reservas'
+      path: '/reservas'
       fullPath: '/admin/reservas'
       preLoaderRoute: typeof AdminReservasRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/restablecer': {
       id: '/admin/restablecer'
-      path: '/admin/restablecer'
+      path: '/restablecer'
       fullPath: '/admin/restablecer'
       preLoaderRoute: typeof AdminRestablecerRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/salidas': {
       id: '/admin/salidas'
-      path: '/admin/salidas'
+      path: '/salidas'
       fullPath: '/admin/salidas'
       preLoaderRoute: typeof AdminSalidasRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/setup': {
       id: '/admin/setup'
-      path: '/admin/setup'
+      path: '/setup'
       fullPath: '/admin/setup'
       preLoaderRoute: typeof AdminSetupRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/tours': {
       id: '/admin/tours'
-      path: '/admin/tours'
+      path: '/tours'
       fullPath: '/admin/tours'
       preLoaderRoute: typeof AdminToursRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/descarga/voucher': {
       id: '/descarga/voucher'
@@ -964,8 +968,24 @@ const AdminToursRouteWithChildren = AdminToursRoute._addFileChildren(
   AdminToursRouteChildren,
 )
 
-const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+interface AdminRouteChildren {
+  AdminAuditoriaRoute: typeof AdminAuditoriaRoute
+  AdminCambiarPasswordRoute: typeof AdminCambiarPasswordRoute
+  AdminClientesRoute: typeof AdminClientesRouteWithChildren
+  AdminConfiguracionRoute: typeof AdminConfiguracionRouteWithChildren
+  AdminLoginRoute: typeof AdminLoginRoute
+  AdminPagosRoute: typeof AdminPagosRouteWithChildren
+  AdminRecuperarRoute: typeof AdminRecuperarRoute
+  AdminReportesRoute: typeof AdminReportesRoute
+  AdminReservasRoute: typeof AdminReservasRouteWithChildren
+  AdminRestablecerRoute: typeof AdminRestablecerRoute
+  AdminSalidasRoute: typeof AdminSalidasRouteWithChildren
+  AdminSetupRoute: typeof AdminSetupRoute
+  AdminToursRoute: typeof AdminToursRouteWithChildren
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditoriaRoute: AdminAuditoriaRoute,
   AdminCambiarPasswordRoute: AdminCambiarPasswordRoute,
   AdminClientesRoute: AdminClientesRouteWithChildren,
@@ -979,10 +999,17 @@ const rootRouteChildren: RootRouteChildren = {
   AdminSalidasRoute: AdminSalidasRouteWithChildren,
   AdminSetupRoute: AdminSetupRoute,
   AdminToursRoute: AdminToursRouteWithChildren,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
   DescargaVoucherRoute: DescargaVoucherRoute,
   RTokenRoute: RTokenRoute,
   VVerifTokenRoute: VVerifTokenRoute,
-  AdminIndexRoute: AdminIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

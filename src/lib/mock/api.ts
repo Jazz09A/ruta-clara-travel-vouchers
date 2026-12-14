@@ -16,6 +16,7 @@ import {
   type SesionAdmin,
 } from "@/lib/domain/api";
 import {
+  asignarRolesCobro,
   calcularPrecioAdministrado,
   type AjusteAdminCalculo,
   type LineaAdminCalculo,
@@ -556,8 +557,17 @@ function calculoAdministrado(r: Reserva) {
   const datos = db();
   const tarifas = datos.tarifas
     .filter((t) => t.fecha_tour_id === r.fecha_tour_id)
-    .map((t) => ({ categoria: t.categoria, precio_usd: t.precio_usd }));
-  const pasajeros = r.pasajeros.map((p) => ({ categoria: p.categoria }));
+    .map((t) => ({
+      categoria: t.categoria,
+      precio_usd: t.precio_usd,
+      precio_individual_usd: t.precio_individual_usd ?? null,
+    }));
+  const unidad_precio = datos.fechas.find((f) => f.id === r.fecha_tour_id)?.unidad_precio;
+  const pasajeros = r.pasajeros.map((p) => ({
+    categoria: p.categoria,
+    ref: p.ref_cliente,
+    etiqueta: p.nombre,
+  }));
 
   const lineas: LineaAdminCalculo[] = [
     ...camposExtraDe(r).flatMap((campo) => {
@@ -580,7 +590,14 @@ function calculoAdministrado(r: Reserva) {
   }));
 
   const saldoPrevio = totalPagado(r);
-  let calculo = calcularPrecioAdministrado({ pasajeros, tarifas, lineas, ajustes, saldoPrevio });
+  let calculo = calcularPrecioAdministrado({
+    pasajeros,
+    tarifas,
+    unidad_precio,
+    lineas,
+    ajustes,
+    saldoPrevio,
+  });
 
   // La promo se resuelve a monto fijo sobre la base (subtotal + adicionales).
   if (r.promocion) {
@@ -593,6 +610,7 @@ function calculoAdministrado(r: Reserva) {
     calculo = calcularPrecioAdministrado({
       pasajeros,
       tarifas,
+      unidad_precio,
       lineas,
       ajustes: [
         ...ajustes,
@@ -612,6 +630,17 @@ function construirResumen(r: Reserva): ResumenReserva {
   const cuposRestantes = fecha
     ? Math.max(0, fecha.cupos_total - fecha.cupos_vendidos - fecha.cupos_retenidos)
     : 0;
+  const porPareja = fecha?.unidad_precio === "por_pareja";
+
+  // Roles de cobro por orden, igual que el servidor (se persisten en el mock).
+  const roles = asignarRolesCobro(
+    r.pasajeros.map((p) => ({ categoria: p.categoria })),
+    fecha?.unidad_precio,
+  );
+  r.pasajeros.forEach((p, i) => {
+    p.rol_cobro = roles[i]?.rol_cobro ?? null;
+    p.pareja_grupo = roles[i]?.pareja_grupo ?? null;
+  });
 
   return {
     pasajeros: r.pasajeros.map((p) => ({
@@ -619,12 +648,14 @@ function construirResumen(r: Reserva): ResumenReserva {
       documento_enmascarado: `${p.tipo_doc}-****${p.documento.slice(-4)}`,
     })),
     respuestas_globales: r.respuestas_globales,
+    ...(porPareja ? { lineas: calculo.lineas.filter((l) => l.pasajeros?.length) } : {}),
     total_usd: calculo.total_usd,
     total_bs_estimado: tasaVigente
       ? multiplyDecimal(calculo.total_usd, Number.parseFloat(tasaVigente))
       : null,
     tasa_vigente: tasaVigente,
     saldo_usd: calculo.saldo_usd,
+    unidad_precio: fecha?.unidad_precio,
     estado_pago: r.estado_pago,
     ...(r.requiere_accion ? { requiere_accion: r.requiere_accion } : {}),
     cupos_restantes: cuposRestantes,

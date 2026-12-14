@@ -6,7 +6,7 @@ import {
   toDecimalString,
 } from "@/lib/format";
 import { edadEn } from "@/lib/format";
-import type { Categoria, CupoOpcion, LineaPrecio, Respuesta } from "./types";
+import type { Categoria, CupoOpcion, LineaPrecio, Respuesta, UnidadPrecio } from "./types";
 
 /**
  * Cálculo del precio (PRD §11).
@@ -23,9 +23,29 @@ export interface ExtraCalculo {
   cantidad_max: number;
 }
 
+/** Categorías que se agrupan en parejas; el resto siempre va por persona. */
+export const CATEGORIAS_PAREJABLES: ReadonlySet<Categoria> = new Set(["Adulto"]);
+
+export interface TarifaCalculo {
+  categoria: Categoria;
+  /** Precio por unidad (persona, o pareja en categorías parejables). */
+  precio_usd: string;
+  /** Tarifa del pasajero sin pareja (sólo en tours `por_pareja`). */
+  precio_individual_usd?: string | null;
+}
+
+export interface PasajeroCalculo {
+  categoria: Categoria;
+  respuestas?: Record<string, Respuesta>;
+  /** Identidad opcional para el desglose nominal (ref = ref_cliente). */
+  ref?: string | undefined;
+  etiqueta?: string | undefined;
+}
+
 export interface EntradaCalculo {
-  pasajeros: { categoria: Categoria; respuestas: Record<string, Respuesta> }[];
-  tarifas: { categoria: Categoria; precio_usd: string }[];
+  pasajeros: PasajeroCalculo[];
+  tarifas: TarifaCalculo[];
+  unidad_precio?: UnidadPrecio;
   camposExtra: ExtraCalculo[];
   respuestasGlobales: Record<string, Respuesta>;
   cuposOpcion?: CupoOpcion[];
@@ -70,11 +90,178 @@ function cantidadExtra(id: string, entrada: EntradaCalculo): number {
 
   let total = 0;
   for (const pasajero of entrada.pasajeros) {
-    const valor = aCantidad(pasajero.respuestas[id]);
+    const valor = aCantidad(pasajero.respuestas?.[id]);
     if (valor !== null) total += valor;
   }
   return total;
 }
+
+// ---------------------------------------------------------------------------
+// Subtotal de tarifas por unidad de cobro (Strategy: una función por unidad)
+// ---------------------------------------------------------------------------
+
+interface SubtotalTarifas {
+  lineas: LineaPrecio[];
+  subtotal: string;
+  advertencias: string[];
+}
+
+type EstrategiaSubtotal = (
+  porCategoria: Map<Categoria, number>,
+  tarifas: TarifaCalculo[],
+  pasajeros?: { categoria: Categoria; ref?: string | undefined; etiqueta?: string | undefined }[],
+) => SubtotalTarifas;
+
+const sinTarifa = (categoria: Categoria): string =>
+  `No tenemos tarifa para la categoría ${categoria}. Contacta a la agencia para regularizar el pago.`;
+
+function contarPorCategoria(pasajeros: { categoria: Categoria }[]): Map<Categoria, number> {
+  const porCategoria = new Map<Categoria, number>();
+  for (const pasajero of pasajeros) {
+    porCategoria.set(pasajero.categoria, (porCategoria.get(pasajero.categoria) ?? 0) + 1);
+  }
+  return porCategoria;
+}
+
+function lineaPorPersona(categoria: Categoria, cantidad: number, precioUnit: string): LineaPrecio {
+  const unitario = toDecimalString(precioUnit);
+  return {
+    concepto: categoria,
+    detalle: `${plural(cantidad, "pasajero", "pasajeros")} x $${unitario}`,
+    cantidad,
+    precio_usd: unitario,
+    total_usd: multiplyDecimal(unitario, cantidad),
+  };
+}
+
+const subtotalPorPersona: EstrategiaSubtotal = (porCategoria, tarifas) => {
+  const resultado: SubtotalTarifas = { lineas: [], subtotal: "0.00", advertencias: [] };
+  for (const [categoria, cantidad] of porCategoria) {
+    const tarifa = tarifas.find((t) => t.categoria === categoria);
+    if (!tarifa) {
+      resultado.advertencias.push(sinTarifa(categoria));
+      continue;
+    }
+    const linea = lineaPorPersona(categoria, cantidad, tarifa.precio_usd);
+    resultado.lineas.push(linea);
+    resultado.subtotal = addDecimals(resultado.subtotal, linea.total_usd);
+  }
+  return resultado;
+};
+
+const subtotalPorPareja: EstrategiaSubtotal = (porCategoria, tarifas, pasajeros) => {
+  const resultado: SubtotalTarifas = { lineas: [], subtotal: "0.00", advertencias: [] };
+  const sumar = (linea: LineaPrecio) => {
+    resultado.lineas.push(linea);
+    resultado.subtotal = addDecimals(resultado.subtotal, linea.total_usd);
+  };
+  for (const [categoria, cantidad] of porCategoria) {
+    const tarifa = tarifas.find((t) => t.categoria === categoria);
+    if (!tarifa) {
+      resultado.advertencias.push(sinTarifa(categoria));
+      continue;
+    }
+    if (!CATEGORIAS_PAREJABLES.has(categoria)) {
+      sumar(lineaPorPersona(categoria, cantidad, tarifa.precio_usd));
+      continue;
+    }
+    const identidades = pasajeros?.filter(
+      (p) => p.categoria === categoria && (p.ref || p.etiqueta),
+    );
+    const nominal = identidades?.length === cantidad ? identidades : undefined;
+    const parejas = Math.floor(cantidad / 2);
+    const sueltos = cantidad - parejas * 2;
+    if (parejas > 0) {
+      const unitario = toDecimalString(tarifa.precio_usd);
+      if (nominal) {
+        for (let g = 0; g < parejas; g++) {
+          const miembros = nominal
+            .slice(g * 2, g * 2 + 2)
+            .map((p) => ({ ref: p.ref, etiqueta: p.etiqueta }));
+          sumar({
+            concepto: categoria,
+            detalle: `Pareja ${g + 1}: ${miembros.map((m) => m.etiqueta ?? "").join(" + ")} x $${unitario}`,
+            cantidad: 1,
+            precio_usd: unitario,
+            total_usd: unitario,
+            pasajeros: miembros,
+          });
+        }
+      } else {
+        sumar({
+          concepto: categoria,
+          detalle: `${plural(parejas, "pareja", "parejas")} x $${unitario}`,
+          cantidad: parejas,
+          precio_usd: unitario,
+          total_usd: multiplyDecimal(unitario, parejas),
+        });
+      }
+    }
+    if (sueltos > 0) {
+      const individual = toDecimalString(tarifa.precio_individual_usd ?? tarifa.precio_usd);
+      if (nominal) {
+        for (const miembro of nominal.slice(parejas * 2)) {
+          sumar({
+            concepto: categoria,
+            detalle: `${miembro.etiqueta ?? "Pasajero"} (individual) x $${individual}`,
+            cantidad: 1,
+            precio_usd: individual,
+            total_usd: individual,
+            pasajeros: [{ ref: miembro.ref, etiqueta: miembro.etiqueta }],
+          });
+        }
+      } else {
+        sumar({
+          concepto: categoria,
+          detalle: `${plural(sueltos, "pasajero individual", "pasajeros individuales")} x $${individual}`,
+          cantidad: sueltos,
+          precio_usd: individual,
+          total_usd: multiplyDecimal(individual, sueltos),
+        });
+      }
+    }
+  }
+  return resultado;
+};
+
+/**
+ * Asignación automática de parejas por orden: las categorías parejables
+ * se agrupan de a dos por categoría (grupo numerado globalmente en orden
+ * de aparición) y el último impar queda `individual`. Devuelve el rol por
+ * índice del arreglo o `null` si el pasajero no aplica.
+ */
+export function asignarRolesCobro(
+  pasajeros: { categoria: Categoria }[],
+  unidad: UnidadPrecio | undefined,
+): ({ rol_cobro: "pareja" | "individual"; pareja_grupo: number | null } | null)[] {
+  const roles: ({ rol_cobro: "pareja" | "individual"; pareja_grupo: number | null } | null)[] =
+    pasajeros.map(() => null);
+  if (unidad !== "por_pareja") return roles;
+  let siguienteGrupo = 1;
+  for (const categoria of CATEGORIAS_PAREJABLES) {
+    const indices = pasajeros
+      .map((p, i) => (p.categoria === categoria ? i : -1))
+      .filter((i) => i >= 0);
+    for (let k = 0; k < indices.length; k += 2) {
+      const a = indices[k];
+      const b = indices[k + 1];
+      if (a !== undefined && b !== undefined) {
+        roles[a] = { rol_cobro: "pareja", pareja_grupo: siguienteGrupo };
+        roles[b] = { rol_cobro: "pareja", pareja_grupo: siguienteGrupo };
+        siguienteGrupo += 1;
+      } else if (a !== undefined) {
+        roles[a] = { rol_cobro: "individual", pareja_grupo: null };
+      }
+    }
+  }
+  return roles;
+}
+
+/** Estrategias de subtotal por unidad de cobro (extensible: una por unidad). */
+export const ESTRATEGIAS_UNIDAD: Record<UnidadPrecio, EstrategiaSubtotal> = {
+  por_persona: subtotalPorPersona,
+  por_pareja: subtotalPorPareja,
+};
 
 /**
  * Calcula el desglose de la reserva.
@@ -82,35 +269,15 @@ function cantidadExtra(id: string, entrada: EntradaCalculo): number {
  * descuentos, con saldo pendiente sobre lo ya pagado (PRD §11).
  */
 export function calcularPrecio(entrada: EntradaCalculo): ResultadoCalculo {
-  const advertencias: string[] = [];
-  const lineas: LineaPrecio[] = [];
-
-  // 1. Una línea por categoría usada.
-  const porCategoria = new Map<Categoria, number>();
-  for (const pasajero of entrada.pasajeros) {
-    porCategoria.set(pasajero.categoria, (porCategoria.get(pasajero.categoria) ?? 0) + 1);
-  }
-
-  let subtotal = "0.00";
-  for (const [categoria, cantidad] of porCategoria) {
-    const tarifa = entrada.tarifas.find((t) => t.categoria === categoria);
-    if (!tarifa) {
-      advertencias.push(
-        `No tenemos tarifa para la categoría ${categoria}. Contacta a la agencia para regularizar el pago.`,
-      );
-      continue;
-    }
-    const unitario = toDecimalString(tarifa.precio_usd);
-    const total = multiplyDecimal(unitario, cantidad);
-    lineas.push({
-      concepto: categoria,
-      detalle: `${plural(cantidad, "pasajero", "pasajeros")} x $${unitario}`,
-      cantidad,
-      precio_usd: unitario,
-      total_usd: total,
-    });
-    subtotal = addDecimals(subtotal, total);
-  }
+  // 1. Líneas por categoría según la unidad de cobro.
+  const tarifasBase = ESTRATEGIAS_UNIDAD[entrada.unidad_precio ?? "por_persona"](
+    contarPorCategoria(entrada.pasajeros),
+    entrada.tarifas,
+    entrada.pasajeros,
+  );
+  const advertencias: string[] = [...tarifasBase.advertencias];
+  const lineas: LineaPrecio[] = [...tarifasBase.lineas];
+  const subtotal = tarifasBase.subtotal;
 
   // 2. Adicionales: ítems con costo por cantidad (precio del snapshot).
   let adicionales = "0.00";
@@ -182,8 +349,9 @@ export interface AjusteAdminCalculo {
 }
 
 export interface EntradaCalculoAdministrado {
-  pasajeros: { categoria: Categoria }[];
-  tarifas: { categoria: Categoria; precio_usd: string }[];
+  pasajeros: { categoria: Categoria; ref?: string | undefined; etiqueta?: string | undefined }[];
+  tarifas: TarifaCalculo[];
+  unidad_precio?: UnidadPrecio | undefined;
   /** Cargos extra gestionados por el admin (toldos y demás). */
   lineas?: LineaAdminCalculo[] | undefined;
   /** Ajustes manuales del admin (descuentos/recargos con motivo). */
@@ -197,34 +365,14 @@ export interface EntradaCalculoAdministrado {
  * extra y ajustes). El cliente nunca ve este desglose.
  */
 export function calcularPrecioAdministrado(entrada: EntradaCalculoAdministrado): ResultadoCalculo {
-  const advertencias: string[] = [];
-  const lineas: LineaPrecio[] = [];
-
-  const porCategoria = new Map<Categoria, number>();
-  for (const pasajero of entrada.pasajeros) {
-    porCategoria.set(pasajero.categoria, (porCategoria.get(pasajero.categoria) ?? 0) + 1);
-  }
-
-  let subtotal = "0.00";
-  for (const [categoria, cantidad] of porCategoria) {
-    const tarifa = entrada.tarifas.find((t) => t.categoria === categoria);
-    if (!tarifa) {
-      advertencias.push(
-        `No tenemos tarifa para la categoría ${categoria}. Contacta a la agencia para regularizar el pago.`,
-      );
-      continue;
-    }
-    const unitario = toDecimalString(tarifa.precio_usd);
-    const total = multiplyDecimal(unitario, cantidad);
-    lineas.push({
-      concepto: categoria,
-      detalle: `${plural(cantidad, "pasajero", "pasajeros")} x $${unitario}`,
-      cantidad,
-      precio_usd: unitario,
-      total_usd: total,
-    });
-    subtotal = addDecimals(subtotal, total);
-  }
+  const tarifasBase = ESTRATEGIAS_UNIDAD[entrada.unidad_precio ?? "por_persona"](
+    contarPorCategoria(entrada.pasajeros),
+    entrada.tarifas,
+    entrada.pasajeros,
+  );
+  const advertencias: string[] = [...tarifasBase.advertencias];
+  const lineas: LineaPrecio[] = [...tarifasBase.lineas];
+  const subtotal = tarifasBase.subtotal;
 
   let adicionales = "0.00";
   for (const linea of entrada.lineas ?? []) {

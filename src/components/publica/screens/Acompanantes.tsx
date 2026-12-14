@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Categoria, FotoDocumento, Pasajero, TipoDocumento } from "@/lib/domain/types";
-import { calcularCategorias } from "@/lib/domain/pricing";
+import { asignarRolesCobro, calcularCategorias } from "@/lib/domain/pricing";
 import { MAX_FOTO_DOCUMENTO_MB, prepararFotoDocumento } from "@/lib/imagen";
 import { cn } from "@/lib/utils";
 
@@ -104,6 +104,32 @@ export function Acompanantes({
 
   const titular = pasajeros[0];
   const grupo = pasajeros.slice(1);
+
+  // Parejas automáticas por orden (sólo en tours `por_pareja`): las
+  // categorías parejables se agrupan de a dos y el impar queda individual.
+  const unidadPrecio =
+    reserva.fecha?.unidad_precio ?? reserva.tour?.unidad_precio ?? reserva.unidad_precio;
+  const porPareja = unidadPrecio === "por_pareja";
+  const rolesCobro = useMemo(
+    () =>
+      asignarRolesCobro(
+        pasajeros.map((pasajero) => ({
+          categoria: categoriaDe(pasajero, categorias, fechaSalida) ?? pasajero.categoria,
+        })),
+        porPareja ? "por_pareja" : "por_persona",
+      ),
+    [pasajeros, categorias, fechaSalida, porPareja],
+  );
+  const parejables = rolesCobro.filter(Boolean).length;
+  const ultimoParejable = [...rolesCobro].reverse().findIndex((rol) => rol !== null);
+  const indiceUltimo = ultimoParejable >= 0 ? rolesCobro.length - 1 - ultimoParejable : -1;
+  const hintPareja = porPareja
+    ? parejables % 2 === 1
+      ? `El siguiente pasajero será la pareja de ${
+          pasajeros[indiceUltimo]?.nombre.split(" ")[0] || "la persona anterior"
+        }.`
+      : `Los siguientes dos pasajeros formarán la Pareja ${parejables / 2 + 1}.`
+    : null;
 
   const hayMenores = useMemo(
     () => pasajeros.some((pasajero) => categoriaDe(pasajero, categorias, fechaSalida) === "Niño"),
@@ -417,6 +443,7 @@ export function Acompanantes({
           const erroresPasajero = errores[pasajero.ref_cliente];
           const categoria = categoriaDe(pasajero, categorias, fechaSalida);
           const esMenor = categoria === "Niño";
+          const rolCobro = rolesCobro[indice];
 
           return (
             <article
@@ -439,6 +466,13 @@ export function Acompanantes({
                   <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                     {categoria === "Infante" ? (
                       <span className="font-semibold text-success">Sin costo</span>
+                    ) : null}
+                    {rolCobro ? (
+                      <span className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 font-semibold text-secondary-foreground">
+                        {rolCobro.rol_cobro === "pareja"
+                          ? `Pareja ${rolCobro.pareja_grupo}`
+                          : "Viaja individual"}
+                      </span>
                     ) : null}
                     <span className="inline-flex items-center gap-1">
                       {completo[indice] ? (
@@ -697,6 +731,13 @@ export function Acompanantes({
         <Plus className="h-4 w-4" aria-hidden="true" />
         <span>Agregar pasajero</span>
       </button>
+
+      {hintPareja && !alMaximo ? (
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{hintPareja}</span>
+        </p>
+      ) : null}
 
       {/* Declaración de representante legal */}
       {hayMenores ? (
