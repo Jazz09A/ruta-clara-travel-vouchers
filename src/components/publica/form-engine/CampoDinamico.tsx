@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle, Check, Info } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -182,11 +182,15 @@ export function CampoDinamico({
                       value={opcion.valor}
                       disabled={opcion.agotada || deshabilitado}
                       className={cn(
-                        "aspect-auto h-auto min-h-11 w-full items-center justify-start gap-3 rounded-xl border border-input px-3 py-3 text-left text-sm font-medium text-foreground",
-                        "data-[state=checked]:border-primary data-[state=checked]:bg-primary/5 data-[state=checked]:text-foreground",
+                        "group flex aspect-auto h-auto min-h-11 w-full items-center justify-start gap-3 rounded-xl border border-input px-3 py-3 text-left text-sm font-medium text-foreground",
+                        "data-[state=checked]:border-primary data-[state=checked]:bg-primary/10 data-[state=checked]:text-foreground data-[state=checked]:ring-2 data-[state=checked]:ring-primary/25",
                       )}
                     >
                       <span className="flex-1">{opcion.label}</span>
+                      <Check
+                        aria-hidden="true"
+                        className="h-5 w-5 shrink-0 text-primary opacity-0 transition-opacity group-data-[state=checked]:opacity-100"
+                      />
                       {opcion.agotada ? (
                         <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                           Agotado
@@ -281,7 +285,7 @@ export function CampoDinamico({
                             : actuales.filter((v) => v !== opcion.valor);
                         onChange(nuevo);
                       }}
-                      className="aspect-auto h-auto min-h-11 w-full grid-cols-[auto_1fr] items-center gap-3 rounded-xl border border-input px-3 py-3 text-left text-sm font-medium text-foreground data-[state=checked]:border-primary data-[state=checked]:bg-primary/5"
+                      className="aspect-auto h-auto min-h-11 w-full grid-cols-[auto_1fr] items-center gap-3 rounded-xl border border-input px-3 py-3 text-left text-sm font-medium text-foreground data-[state=checked]:border-primary data-[state=checked]:bg-primary/10 data-[state=checked]:ring-2 data-[state=checked]:ring-primary/25"
                     >
                       <span className="flex-1">{opcion.label}</span>
                       {opcion.agotada ? (
@@ -315,7 +319,7 @@ export function CampoDinamico({
               className={cn(
                 "flex items-start gap-3 rounded-xl border px-3 py-1.5 transition-colors",
                 marcado
-                  ? "border-success/50 bg-success/10"
+                  ? "border-success/60 bg-success/15"
                   : error
                     ? "border-destructive/60 bg-destructive/5"
                     : "border-input bg-background",
