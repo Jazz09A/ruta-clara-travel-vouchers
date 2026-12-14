@@ -25,6 +25,8 @@ export interface DialogoFechaProps {
   onAbiertoChange: (abierto: boolean) => void;
   /** Fecha a editar (`null` = crear una nueva). */
   fecha: FechaTour | null;
+  /** Unidad del tour: es el valor inicial de una salida nueva. */
+  unidadTour?: FechaTour["unidad_precio"] | undefined;
   onGuardar: (datos: {
     id?: string;
     fecha_salida: string;
@@ -32,6 +34,7 @@ export interface DialogoFechaProps {
     cupos_total: number;
     corte_venta_horas: number;
     estado: EstadoFecha;
+    unidad_precio: FechaTour["unidad_precio"];
   }) => void;
   guardando: boolean;
   /** Error devuelto por el servidor (se muestra junto al campo). */
@@ -62,6 +65,7 @@ export function DialogoFecha({
   abierto,
   onAbiertoChange,
   fecha,
+  unidadTour,
   onGuardar,
   guardando,
   error,
@@ -71,6 +75,7 @@ export function DialogoFecha({
   const [cupos, setCupos] = React.useState("40");
   const [corte, setCorte] = React.useState("12");
   const [estado, setEstado] = React.useState<EstadoFecha>("borrador");
+  const [unidad, setUnidad] = React.useState<FechaTour["unidad_precio"]>("por_persona");
 
   React.useEffect(() => {
     if (!abierto) return;
@@ -79,7 +84,8 @@ export function DialogoFecha({
     setCupos(String(fecha?.cupos_total ?? 40));
     setCorte(String(fecha?.corte_venta_horas ?? 12));
     setEstado(fecha?.estado ?? "borrador");
-  }, [abierto, fecha]);
+    setUnidad(fecha?.unidad_precio ?? unidadTour ?? "por_persona");
+  }, [abierto, fecha, unidadTour]);
 
   const cuposNumero = Number.parseInt(cupos, 10);
   const cuposValidos = Number.isFinite(cuposNumero) && cuposNumero > 0;
@@ -161,6 +167,27 @@ export function DialogoFecha({
             </Campo>
           </div>
 
+          <Campo
+            id="unidad-precio"
+            etiqueta="Unidad de cobro"
+            ayuda="Por pareja: la tarifa adulto cubre a dos y el que viaja solo paga la tarifa individual."
+          >
+            {(props) => (
+              <Select
+                value={unidad}
+                onValueChange={(valor) => setUnidad(valor as FechaTour["unidad_precio"])}
+              >
+                <SelectTrigger {...props} className="min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="por_persona">Por persona</SelectItem>
+                  <SelectItem value="por_pareja">Por pareja</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          </Campo>
+
           <Campo id="estado-salida" etiqueta="Estado de la salida" ayuda={ETIQUETA_ESTADO[estado]}>
             {(props) => (
               <Select
@@ -203,6 +230,7 @@ export function DialogoFecha({
                 cupos_total: cuposNumero,
                 corte_venta_horas: Number.parseInt(corte, 10) || 0,
                 estado,
+                unidad_precio: unidad,
               })
             }
             disabled={guardando || !cuposValidos || fechaSalida === ""}
