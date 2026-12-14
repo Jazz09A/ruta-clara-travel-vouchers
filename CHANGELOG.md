@@ -4,6 +4,16 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.5.0](https://github.com/Jazz09A/ruta-clara-travel-vouchers/compare/v1.4.0...v1.5.0) (2026-12-14)
+
+
+### Features
+
+* **precios:** cobro por pareja en UI + chrome persistente del panel ([e8be3ff](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/e8be3ff84aa084cf0fc34301ca08d3b56e160189))
+* **precios:** cobro por pareja en UI + chrome persistente del panel admin ([ef28aea](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/ef28aea1193fc784cc2875c770782443618153c8))
+* **salidas:** selector de unidad de cobro por salida ([3d8a01b](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/3d8a01baf3d2007de62fe8ce0d93e7abb822fa76))
+* **salidas:** selector de unidad de cobro por salida ([8102883](https://github.com/Jazz09A/ruta-clara-travel-vouchers/commit/8102883c5d05956fee661e96038702239499eb4f))
+
 ## [1.4.0](https://github.com/Jazz09A/ruta-clara-travel-vouchers/compare/v1.3.0...v1.4.0) (2026-12-14)
 
 
