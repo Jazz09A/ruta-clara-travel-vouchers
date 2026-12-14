@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Pencil } from "lucide-react";
+import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import {
@@ -34,12 +35,12 @@ export interface TitularProps {
   /** Autoguardado del borrador (se llama al salir de un campo). */
   onGuardar: (datos: DatosTitular) => void | Promise<void>;
   /** Continúa al paso siguiente. */
-  onContinuar: () => void;
+  onContinuar: () => void | Promise<unknown>;
   /**
    * Permite que la barra de acción del shell dispare el «Continuar» de esta
    * pantalla (el shell no conoce la validación).
    */
-  registrarContinuar?: ((accion: () => void) => void) | undefined;
+  registrarContinuar?: ((accion: () => void | Promise<void>) => void) | undefined;
   /** Errores del servidor mapeados por campo (UX-16). */
   erroresServidor?: Record<string, string> | undefined;
   /** Mensaje de error del servidor (red o negocio). */
@@ -154,6 +155,8 @@ export function Titular({
   const [errores, setErrores] = useState<Errores>({});
   const [tocados, setTocados] = useState<Partial<Record<keyof EstadoFormulario, boolean>>>({});
   const [anuncio, setAnuncio] = useState("");
+  /** `true` cuando hay cambios sin despachar al autoguardado. */
+  const sucioRef = useRef(false);
 
   /**
    * El correo debe verificarse por OTP antes de avanzar. Si el servidor ya
@@ -287,6 +290,11 @@ export function Titular({
           rellenar("contacto_emergencia_telefono", datos.contacto_emergencia_telefono);
           if (!cambio) return;
           setFormulario(siguiente);
+          sucioRef.current = true;
+          // Un correo distinto al verificado invalida la verificación (la
+          // misma regla que en `actualizar`); el servidor la heredará de
+          // nuevo si ese correo ya pasó OTP con este documento.
+          if (siguiente.correo !== actual.correo) setCorreoVerificado(false);
           // Los campos rellenados dejan de estar en falta.
           setErrores((previos) => {
             const copia = { ...previos };
@@ -360,6 +368,7 @@ export function Titular({
     formulario.contacto_emergencia_telefono === formulario.telefono;
 
   const actualizar = (campo: keyof EstadoFormulario, valor: string) => {
+    sucioRef.current = true;
     setFormulario((previo) => {
       const siguiente: EstadoFormulario = { ...previo };
       if (campo === "tipo_doc") {
@@ -400,7 +409,10 @@ export function Titular({
     return aEnviar ? { ...base, documento_imagen: aEnviar } : base;
   };
 
-  const guardarBorrador = (foto?: FotoDocumento | null) => onGuardar(datosParaEnviar(foto));
+  const guardarBorrador = (foto?: FotoDocumento | null) => {
+    sucioRef.current = false;
+    return onGuardar(datosParaEnviar(foto));
+  };
 
   const marcarTocado = (campo: keyof EstadoFormulario) => {
     setTocados((previos) => ({ ...previos, [campo]: true }));
@@ -408,8 +420,9 @@ export function Titular({
       ...previos,
       [campo]: validarCampo(campo, formulario[campo], formulario, fechaSalida),
     }));
-    // Al salir del campo se guarda (UX-45).
-    guardarBorrador();
+    // Al salir del campo se guarda (UX-45), sólo si algo cambió: cada envío
+    // puede llevar la foto en base64 y en móvil cuesta varios segundos.
+    if (sucioRef.current) guardarBorrador();
   };
 
   const continuar = async () => {
@@ -451,6 +464,10 @@ export function Titular({
         } por corregir: ${mensajesDetallados.join(", ")}`,
       );
 
+      // El resumen `anuncio` es sólo para lectores de pantalla: en móvil el
+      // scroll al primer error puede no notarse y el botón parece "trabado".
+      toast.error(`Hay ${camposConError.length} campos por corregir`);
+
       // Desplazamiento animado sólo al enviar (no mientras se escribe).
       desplazarAErrores(camposConError);
 
@@ -458,7 +475,8 @@ export function Titular({
     }
 
     // Se espera el guardado (incluida la foto) antes de completar el paso:
-    // si no, el servidor rechazaría el paso por falta de la foto.
+    // si no, el servidor rechazaría el paso por falta de la foto. Además el
+    // PUT refresca `correo_verificado` heredado; la cola deduplica la foto.
     await Promise.resolve(guardarBorrador());
 
     // La verificación del correo se evalúa DESPUÉS del guardado: el servidor
@@ -474,12 +492,14 @@ export function Titular({
       const mensaje = "Verifica tu correo electrónico para continuar";
       setErrores((previos) => ({ ...previos, correo: mensaje }));
       setAnuncio(`Hay 1 campo por corregir: ${ETIQUETA_CAMPO.correo}: ${mensaje}`);
+      // En pantalla pequeña el desplazamiento al campo pasa desapercibido.
+      toast.error(mensaje);
       desplazarAErrores(["correo"]);
       return;
     }
 
     setAnuncio("");
-    onContinuar();
+    await Promise.resolve(onContinuar());
   };
 
   // La barra de acción del shell dispara esta misma acción.

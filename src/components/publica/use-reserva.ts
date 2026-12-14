@@ -134,6 +134,7 @@ export function useReserva(token: string): UseReserva {
   const queryClient = useQueryClient();
 
   const colaRef = useRef<Cola>({});
+  const fotosDespachadasRef = useRef<Record<string, string>>({});
   const enVueloRef = useRef(false);
   const esperaColaRef = useRef<Promise<boolean> | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -215,7 +216,17 @@ export function useReserva(token: string): UseReserva {
         let v = versionRef.current;
 
         if (lote.titular) {
-          const respuesta = await api.publica.guardarTitular(token, lote.titular, v);
+          // Si la misma foto ya va en un envío previo (típico al tocar
+          // Continuar mientras sube), no se repite: en red móvil son MBs.
+          let titular = lote.titular;
+          const foto = titular.documento_imagen?.data;
+          if (foto && fotosDespachadasRef.current["titular"] === foto) {
+            titular = { ...titular };
+            delete titular.documento_imagen;
+          } else if (foto) {
+            fotosDespachadasRef.current["titular"] = foto;
+          }
+          const respuesta = await api.publica.guardarTitular(token, titular, v);
           v = Math.max(v, respuesta.version);
           // El servidor devuelve solo {version} (+ la foto del documento si
           // se envió): reflejar el titular en la caché local.
@@ -256,7 +267,19 @@ export function useReserva(token: string): UseReserva {
           );
         }
         if (lote.acompanantes) {
-          const respuesta = await api.publica.guardarAcompanantes(token, lote.acompanantes, v);
+          const pasajeros = lote.acompanantes.map((pasajero) => {
+            const foto = pasajero.documento_imagen?.data;
+            const clave = `acom:${pasajero.ref_cliente}`;
+            if (!foto) return pasajero;
+            if (fotosDespachadasRef.current[clave] === foto) {
+              const copia = { ...pasajero };
+              delete copia.documento_imagen;
+              return copia;
+            }
+            fotosDespachadasRef.current[clave] = foto;
+            return pasajero;
+          });
+          const respuesta = await api.publica.guardarAcompanantes(token, pasajeros, v);
           v = Math.max(v, respuesta.version);
           queryClient.setQueryData<DatosReserva>(["reserva", token], (prev) =>
             prev
@@ -316,6 +339,8 @@ export function useReserva(token: string): UseReserva {
       } catch (error) {
         // Nunca se pierde lo escrito: el lote vuelve a la cola (Spec UX-19).
         colaRef.current = { ...lote, ...colaRef.current };
+        // La foto marcada como despachada pudo no llegar: permitir reenvío.
+        fotosDespachadasRef.current = {};
 
         if (
           esApiError(error) &&
@@ -377,12 +402,17 @@ export function useReserva(token: string): UseReserva {
         }
       } finally {
         enVueloRef.current = false;
-        esperaColaRef.current = null;
       }
       return ok;
     })();
 
     esperaColaRef.current = promesa;
+    // Se limpia al asentar, no en el finally interno: con la cola vacía ese
+    // finally corre ANTES de la asignación y dejaba una promesa resuelta
+    // "en curso" para siempre (la cola quedaba muerta, saves silenciosos).
+    void promesa.finally(() => {
+      esperaColaRef.current = null;
+    });
     return promesa;
   }, [aplicarLote]);
 

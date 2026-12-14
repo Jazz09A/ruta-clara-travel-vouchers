@@ -92,6 +92,8 @@ interface Opciones {
   headers?: Record<string, string>;
   /** Evita el refresh automático (para el propio refresh). */
   sinRefresh?: boolean;
+  /** Máximo de espera antes de abortar (por defecto 30 s). */
+  timeoutMs?: number;
 }
 
 async function peticion<T>(
@@ -112,6 +114,11 @@ async function peticion<T>(
       headers,
       credentials: "include",
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      // Sin límite un fetch colgado (red móvil inestable) congela la acción.
+      signal:
+        typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? AbortSignal.timeout(opts.timeoutMs ?? 30_000)
+          : undefined,
     });
   };
 
@@ -258,6 +265,10 @@ async function refrescarSesion(): Promise<boolean> {
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: "{}",
+        signal:
+          typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+            ? AbortSignal.timeout(30_000)
+            : undefined,
       });
       if (!res.ok) return false;
       const data = (await res.json()) as { access_token?: string };
@@ -344,6 +355,8 @@ const publica: ApiPublica = {
       metodo: "PUT",
       token,
       body: { ...datos, version },
+      // Puede llevar la foto del documento en base64 (varios MB en red lenta).
+      timeoutMs: 120_000,
     }),
 
   datosPorDocumento: (token, body) =>
@@ -372,6 +385,8 @@ const publica: ApiPublica = {
       metodo: "PUT",
       token,
       body: { pasajeros, version },
+      // Los acompañantes también pueden llevar fotos de documento en base64.
+      timeoutMs: 120_000,
     }),
 
   guardarRespuestas: (token, respuestas: RespuestasFormulario, version) =>

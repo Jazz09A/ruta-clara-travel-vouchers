@@ -33,8 +33,8 @@ export interface AcompanantesProps {
   requiereAutorizacionMenores: boolean;
   /** Autoguardado: envía el reemplazo completo de pasajeros. */
   onGuardar: (pasajeros: Pasajero[]) => void | Promise<void>;
-  onContinuar: () => void;
-  registrarContinuar?: ((accion: () => void) => void) | undefined;
+  onContinuar: () => void | Promise<unknown>;
+  registrarContinuar?: ((accion: () => void | Promise<void>) => void) | undefined;
   erroresServidor?: Record<string, string> | undefined;
   errorServidor?: string | undefined;
 }
@@ -100,6 +100,7 @@ export function Acompanantes({
   const [fotoPreview, setFotoPreview] = useState<Record<string, string>>({});
   const [fotoCargando, setFotoCargando] = useState<string | null>(null);
   const idAlElegirRef = useRef<Record<string, string | null>>({});
+  const sucioRef = useRef(false);
 
   const titular = pasajeros[0];
   const grupo = pasajeros.slice(1);
@@ -174,11 +175,13 @@ export function Acompanantes({
     });
 
   const guardar = (lista: Pasajero[]) => {
+    sucioRef.current = false;
     onGuardar(conFotos(lista));
   };
 
   /** Guarda de inmediato con la foto recién elegida (fuera del estado). */
   const guardarConFoto = (ref: string, foto: FotoDocumento) => {
+    sucioRef.current = false;
     const lista = pasajeros.map((pasajero) => {
       const pendiente = pasajero.ref_cliente === ref ? foto : fotos[pasajero.ref_cliente];
       return pendiente ? { ...pasajero, documento_imagen: pendiente } : pasajero;
@@ -377,9 +380,10 @@ export function Acompanantes({
 
     setAnuncio("");
     // Se espera el guardado (incluidas las fotos) antes de completar el paso:
-    // si no, el servidor rechazaría el paso por falta de las fotos.
-    await Promise.resolve(guardar(pasajeros));
-    onContinuar();
+    // si no, el servidor rechazaría el paso por falta de las fotos. Si nada
+    // cambió, no se reenvía (la foto en base64 duplicaría la espera en móvil).
+    if (sucioRef.current) await Promise.resolve(guardar(pasajeros));
+    await Promise.resolve(onContinuar());
   };
 
   useEffect(() => {
