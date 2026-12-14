@@ -18,8 +18,8 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { BadgeEstado } from "@/components/admin/BadgeEstado";
 import { DialogoMotivo } from "@/components/admin/ui/dialogo-motivo";
 import { api } from "@/lib/api";
-import { formatDate, formatTime } from "@/lib/format";
-import type { EstadoReserva, Reserva } from "@/lib/domain/types";
+import { formatDate, formatTime, formatUsd } from "@/lib/format";
+import type { EstadoReserva, Reserva, Tarifa } from "@/lib/domain/types";
 
 export const Route = createFileRoute("/admin/salidas/$id")({
   head: () => ({
@@ -42,6 +42,7 @@ interface SalidaDetalle {
     estado: string;
   };
   tour: { id: string; nombre: string };
+  tarifas: Tarifa[];
   reservas_por_estado: { estado: EstadoReserva; total: number }[];
   opciones: {
     opcion: string;
@@ -106,7 +107,7 @@ function DetalleSalida() {
     );
   }
 
-  const { fecha, tour, reservas_por_estado, opciones, manifest } = data;
+  const { fecha, tour, tarifas, reservas_por_estado, opciones, manifest } = data;
   const ocupacion = fecha.cupos_vendidos + fecha.cupos_retenidos;
   const porcentaje = fecha.cupos_total > 0 ? (ocupacion / fecha.cupos_total) * 100 : 0;
   const totalDe = (estados: EstadoReserva[]) =>
@@ -214,7 +215,9 @@ function DetalleSalida() {
         </div>
 
         {/* Contenido según pestaña */}
-        {pestaña === "general" && <General id={id} fecha={fecha} onCambio={invalidar} />}
+        {pestaña === "general" && (
+          <General id={id} fecha={fecha} tarifas={tarifas} onCambio={invalidar} />
+        )}
         {pestaña === "manifiesto" && (
           <Manifiesto
             manifest={manifest}
@@ -237,10 +240,12 @@ function DetalleSalida() {
 function General({
   id,
   fecha,
+  tarifas,
   onCambio,
 }: {
   id: string;
   fecha: SalidaDetalle["fecha"];
+  tarifas: Tarifa[];
   onCambio: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -305,6 +310,31 @@ function General({
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Disponibles</span>
           <span className="text-sm font-semibold text-foreground">{disponibles}</span>
+        </div>
+      </div>
+
+      <div className="mt-6 border-t border-border pt-6">
+        <h3 className="text-sm font-bold text-foreground">Tarifas por categoría</h3>
+        <div className="mt-3 space-y-4">
+          {tarifas.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Esta salida no tiene tarifas configuradas.
+            </p>
+          )}
+          {tarifas.map((t) => (
+            <div key={t.id} className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">
+                {t.categoria}
+                <span className="text-xs">
+                  {" "}
+                  · {t.edad_min}–{t.edad_max} años
+                </span>
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                {formatUsd(t.precio_usd)}
+              </span>
+            </div>
+          ))}
         </div>
       </div>
 
