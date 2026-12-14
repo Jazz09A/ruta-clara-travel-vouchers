@@ -20,6 +20,7 @@ import type {
   MetodoPago,
   MotivoCierre,
   Notificacion,
+  OpcionesDuplicarTour,
   Pago,
   Pasajero,
   PoliticaCancelacion,
@@ -583,7 +584,7 @@ export interface ApiAdmin {
     form_versiones?: Formulario[];
   }>;
   guardarTour(id: string | null, body: Partial<Tour>): Promise<Tour>;
-  duplicarTour(id: string): Promise<Tour>;
+  duplicarTour(id: string, opciones?: OpcionesDuplicarTour): Promise<Tour>;
   cambiarEstadoTour(
     id: string,
     body: { estado: "activo" | "archivado" },
