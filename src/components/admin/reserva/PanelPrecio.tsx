@@ -4,7 +4,7 @@ import { Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/format";
-import type { AjustePrecioAdmin, LineaPrecioAdmin, Reserva } from "@/lib/domain/types";
+import type { AjustePrecioAdmin, LineaPrecio, LineaPrecioAdmin, Reserva } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 import { EditorPrecio, type DatosPrecio } from "./EditorPrecio";
 
@@ -66,6 +66,11 @@ export function PanelPrecio({
   const saldo = Number.parseFloat(reserva.saldo_usd);
   const netoPagado = Math.max(0, total - saldo);
 
+  // Líneas de tarifa con nombres (pareja/individual) del desglose congelado.
+  const lineasNominales = (
+    (reserva.desglose as { lineas?: LineaPrecio[] } | null | undefined)?.lineas ?? []
+  ).filter((linea) => linea.pasajeros?.length);
+
   return (
     <section
       aria-label="Precio de la reserva"
@@ -78,6 +83,11 @@ export function PanelPrecio({
         <div className="flex items-center gap-2">
           <Wallet className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <h2 className="text-sm font-bold text-foreground">Precio</h2>
+          {reserva.unidad_precio === "por_pareja" ? (
+            <Badge variant="secondary" className="text-[10px]">
+              por pareja
+            </Badge>
+          ) : null}
         </div>
         {editable && !editando ? (
           <Button
@@ -100,6 +110,19 @@ export function PanelPrecio({
               {formatUsd(reserva.subtotal_usd ?? "0.00")}
             </dd>
           </div>
+
+          {lineasNominales.length ? (
+            <div className="flex flex-col gap-1 rounded-xl bg-muted/60 px-3 py-2">
+              {lineasNominales.map((linea, indice) => (
+                <div key={indice} className="flex items-center justify-between gap-3">
+                  <dt className="text-xs text-muted-foreground">{linea.detalle}</dt>
+                  <dd className="shrink-0 text-xs font-semibold tabular-nums text-foreground">
+                    {formatUsd(linea.total_usd)}
+                  </dd>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           {lineasPrecio.map((linea: LineaPrecioAdmin) => (
             <div

@@ -138,6 +138,12 @@ export function tienePermiso(rol: Rol, permiso: Permiso): boolean {
 export type TipoTour = "full_day" | "fin_de_semana" | "multi_dia";
 export type EstadoTour = "borrador" | "activo" | "archivado";
 
+/**
+ * Unidad de cobro de las tarifas base. `por_pareja`: los adultos se cobran
+ * por parejas y el que viaja solo paga `precio_individual_usd`.
+ */
+export type UnidadPrecio = "por_persona" | "por_pareja";
+
 export interface BloqueItinerario {
   hora: string;
   titulo: string;
@@ -205,6 +211,8 @@ export interface Tour {
   cupos?: number | null;
   /** Monto de la reserva por persona que fija el catálogo. */
   reserva_usd?: number | null;
+  /** Unidad de cobro del tour (`por_persona` por defecto). */
+  unidad_precio?: UnidadPrecio;
   /** Avisos internos del catálogo (no se muestran al cliente). */
   notas?: string[];
   descripcion: string;
@@ -258,7 +266,15 @@ export interface DocumentoTour {
   cupos?: number | null;
   descripcion?: string | null;
   puntos: DocumentoPunto[];
+  /**
+   * Unidad de cobro (`por_persona` por defecto). Bajo `por_pareja`,
+   * `precios.adulto` es el precio POR PAREJA y el pasajero sin pareja
+   * paga `precios_individuales.adulto`.
+   */
+  unidad_precio?: UnidadPrecio;
   precios: Partial<Record<CategoriasPrecio, number>>;
+  /** Tarifa del pasajero sin pareja (sólo `adulto` en tours `por_pareja`). */
+  precios_individuales?: Partial<Record<CategoriasPrecio, number>>;
   fechas: string[];
   incluye: string[];
   no_incluye: string[];
@@ -296,6 +312,8 @@ export interface FechaTour {
   cupos_retenidos: number;
   cupos_vendidos: number;
   estado: EstadoFecha;
+  /** Unidad de cobro congelada desde el tour al crear la salida. */
+  unidad_precio?: UnidadPrecio;
   corte_venta_horas: number;
   motivo_cierre?: string | undefined;
   opciones_cupo: CupoOpcion[];
@@ -310,11 +328,14 @@ export interface Tarifa {
   categoria: Categoria;
   edad_min: number;
   edad_max: number;
+  /** Precio por unidad (persona, o pareja en categorías parejables). */
   precio_usd: string;
+  /** Tarifa del pasajero sin pareja (sólo en tours `por_pareja`). */
+  precio_individual_usd?: string | null;
 }
 
 /** Tarifa tal como la ve el cliente: sin precio (el total lo fija la agencia). */
-export type TarifaPublica = Omit<Tarifa, "precio_usd">;
+export type TarifaPublica = Omit<Tarifa, "precio_usd" | "precio_individual_usd">;
 
 // ---------------------------------------------------------------------------
 // Motor de formularios dinámicos
@@ -456,6 +477,9 @@ export interface Pasajero {
   fecha_nacimiento: string; // YYYY-MM-DD
   categoria: Categoria;
   respuestas: Record<string, Respuesta>;
+  /** Rol de cobro en salidas `por_pareja` (asignado por orden en el servidor). */
+  rol_cobro?: "pareja" | "individual" | null | undefined;
+  pareja_grupo?: number | null | undefined;
   /** Id del archivo con la foto del documento (política de la agencia). */
   documento_imagen_id?: string | null;
   /** Foto elegida y aún no confirmada por el servidor: se envía en el guardado. */
@@ -552,6 +576,8 @@ export interface Reserva {
   tour_nombre?: string | undefined;
   fecha_salida?: string | null | undefined;
   hora_salida?: string | null | undefined;
+  /** Unidad de cobro congelada en la salida (admin). */
+  unidad_precio?: UnidadPrecio | undefined;
   titular_nombre?: string | undefined;
   /** Token del enlace; solo se devuelve al crearlo (D-08). */
   link_token?: string | undefined;
@@ -588,16 +614,21 @@ export interface LineaPrecio {
   cantidad?: number | undefined;
   precio_usd: string;
   total_usd: string;
+  /** Pasajeros cubiertos por la línea (desglose por pareja/individual). */
+  pasajeros?: { ref?: string; etiqueta?: string }[] | undefined;
 }
 
 /** Resumen público: el precio lo fija la agencia; el cliente solo ve el total. */
 export interface ResumenReserva {
   pasajeros: (Pasajero & { documento_enmascarado: string })[];
   respuestas_globales: Record<string, Respuesta>;
+  /** Desglose nominal por pareja (sólo se expone en tours `por_pareja`). */
+  lineas?: LineaPrecio[] | undefined;
   total_usd: string;
   total_bs_estimado: string | null;
   tasa_vigente: string | null;
   saldo_usd: string;
+  unidad_precio?: UnidadPrecio;
   estado_pago: EstadoPago;
   requiere_accion?: string | undefined;
   cupos_restantes: number;

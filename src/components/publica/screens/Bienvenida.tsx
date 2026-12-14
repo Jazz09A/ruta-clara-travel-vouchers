@@ -163,6 +163,18 @@ function agruparDias(incluye: string[]): { dia: string | null; texto: string }[]
               <dd className="font-semibold text-foreground">{duracionTexto}</dd>
             </div>
           ) : null}
+          {tour?.unidad_precio === "por_pareja" ? (
+            <p className="col-span-full flex items-start gap-1.5 text-xs text-muted-foreground">
+              <span
+                className="mt-0.5 h-1 w-1 shrink-0 rounded-full bg-muted-foreground"
+                aria-hidden="true"
+              />
+              <span>
+                Este tour se cobra por pareja: los adultos pagan de a dos y quien viaja solo paga la
+                tarifa individual.
+              </span>
+            </p>
+          ) : null}
         </dl>
       </section>
 

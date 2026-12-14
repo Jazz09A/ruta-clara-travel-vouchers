@@ -1,7 +1,6 @@
 import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
-import { AdminShell } from "@/components/admin/AdminShell";
 import { Campo } from "@/components/admin/Campo";
 import { BotonCargar } from "@/components/admin/BotonCargar";
 import { esApiError } from "@/lib/domain/api";
@@ -45,7 +44,7 @@ function RestablecerContrasena() {
   };
 
   return (
-    <AdminShell titulo="Restablecer contraseña">
+    <div className="min-h-dvh bg-background px-4 py-8 sm:py-12">
       <div className="mx-auto w-full max-w-md">
         <Link
           to="/admin/login"
@@ -56,9 +55,9 @@ function RestablecerContrasena() {
         </Link>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+          <h1 className="text-xl font-extrabold tracking-tight text-foreground">
             Restablecer contraseña
-          </h2>
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Te enviaremos un enlace a tu correo para que crees una nueva contraseña.
           </p>
@@ -98,7 +97,7 @@ function RestablecerContrasena() {
           )}
         </div>
       </div>
-    </AdminShell>
+    </div>
   );
 }
 
@@ -106,10 +105,10 @@ function ErrorRestablecer({ error, reset }: ErrorComponentProps) {
   console.error(error);
 
   return (
-    <AdminShell titulo="Algo salió mal">
+    <div className="min-h-dvh bg-background px-4 py-8 sm:py-12">
       <div className="mx-auto w-full max-w-md">
         <div className="rounded-2xl border border-destructive/50 bg-destructive/5 p-6">
-          <h2 className="text-lg font-bold text-foreground">Algo salió mal</h2>
+          <h1 className="text-lg font-bold text-foreground">Algo salió mal</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             No pudimos procesar tu solicitud. Vuelve a intentarlo.
           </p>
@@ -121,7 +120,7 @@ function ErrorRestablecer({ error, reset }: ErrorComponentProps) {
           </button>
         </div>
       </div>
-    </AdminShell>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Categoria } from "@/lib/domain/types";
 import {
+  asignarRolesCobro,
   calcularCategorias,
   calcularPrecio,
   calcularPrecioAdministrado,
@@ -158,6 +159,94 @@ describe("precio — saldo pendiente", () => {
   it("sin saldo previo el saldo es el total", () => {
     const resultado = calcularPrecio(entradaBase());
     expect(resultado.saldo_usd).toBe("130.00");
+  });
+});
+
+describe("precio — unidad por_pareja", () => {
+  const tarifasPareja = [
+    { categoria: "Adulto" as Categoria, precio_usd: "350.00", precio_individual_usd: "220.00" },
+    { categoria: "Niño" as Categoria, precio_usd: "175.00" },
+  ];
+  const pasajeros = (n: number, categoria: Categoria = "Adulto") =>
+    Array.from({ length: n }, () => ({ categoria, respuestas: {} }));
+
+  const calcular = (n: number, extra: Partial<EntradaCalculo> = {}) =>
+    calcularPrecio({
+      unidad_precio: "por_pareja",
+      pasajeros: pasajeros(n),
+      tarifas: tarifasPareja,
+      camposExtra: [],
+      respuestasGlobales: {},
+      ...extra,
+    });
+
+  it("un par de adultos paga una sola tarifa de pareja", () => {
+    const r = calcular(2);
+    expect(r.total_usd).toBe("350.00");
+    expect(r.lineas[0]?.detalle).toBe("1 pareja x $350.00");
+    expect(r.lineas[0]?.cantidad).toBe(1);
+  });
+
+  it("impar: parejas completas más el suelto a tarifa individual", () => {
+    const r = calcular(3);
+    expect(r.total_usd).toBe("570.00");
+    expect(r.lineas[1]?.detalle).toContain("1 pasajero individual x $220.00");
+
+    const cinco = calcular(5);
+    expect(cinco.total_usd).toBe("920.00");
+    expect(cinco.lineas[0]?.cantidad).toBe(2);
+    expect(cinco.lineas[0]?.detalle).toContain("2 parejas");
+  });
+
+  it("un solo adulto paga sólo la tarifa individual", () => {
+    const r = calcular(1);
+    expect(r.total_usd).toBe("220.00");
+    expect(r.lineas).toHaveLength(1);
+    expect(r.lineas[0]?.detalle).toContain("pasajero individual");
+  });
+
+  it("sin tarifa individual el suelto paga la unidad completa", () => {
+    const r = calcularPrecio({
+      unidad_precio: "por_pareja",
+      pasajeros: pasajeros(1),
+      tarifas: [{ categoria: "Adulto" as Categoria, precio_usd: "350.00" }],
+      camposExtra: [],
+      respuestasGlobales: {},
+    });
+    expect(r.total_usd).toBe("350.00");
+  });
+
+  it("las categorías no parejables siguen cobrando por persona", () => {
+    const r = calcularPrecio({
+      unidad_precio: "por_pareja",
+      pasajeros: [...pasajeros(2), ...pasajeros(2, "Niño")],
+      tarifas: tarifasPareja,
+      camposExtra: [],
+      respuestasGlobales: {},
+    });
+    expect(r.total_usd).toBe("700.00"); // 350 + 2×175
+    expect(r.lineas.find((l) => l.concepto === "Niño")?.detalle).toContain("2 pasajeros");
+  });
+
+  it("sin unidad_precio se comporta como por_persona", () => {
+    const r = calcularPrecio({
+      pasajeros: pasajeros(2),
+      tarifas: tarifasPareja,
+      camposExtra: [],
+      respuestasGlobales: {},
+    });
+    expect(r.total_usd).toBe("700.00"); // 2×350
+  });
+
+  it("el administrado usa la misma estrategia", () => {
+    const r = calcularPrecioAdministrado({
+      pasajeros: [{ categoria: "Adulto" }, { categoria: "Adulto" }, { categoria: "Adulto" }],
+      tarifas: tarifasPareja,
+      unidad_precio: "por_pareja",
+    });
+    expect(r.subtotal_usd).toBe("570.00");
+    expect(r.lineas[0]?.detalle).toBe("1 pareja x $350.00");
+    expect(r.lineas[1]?.detalle).toContain("pasajero individual");
   });
 });
 
@@ -495,5 +584,91 @@ describe("edge cases — opciones agotadas", () => {
     // (no agotado) sobrescribe el estado en estadoPorOpcion, pero la primera
     // ya dejó la marca en `agotadas` → queda reportada como agotada.
     expect(agotadas["a:b:c"]).toBe(true);
+  });
+});
+
+describe("precio — asignarRolesCobro (espejo)", () => {
+  const px = (n: number, categoria: Categoria = "Adulto") =>
+    Array.from({ length: n }, () => ({ categoria }));
+
+  it("parejas consecutivas por orden; el impar queda individual", () => {
+    const roles = asignarRolesCobro(px(5), "por_pareja");
+    expect(roles.map((r) => (r ? `${r.rol_cobro}:${r.pareja_grupo ?? "-"}` : null))).toEqual([
+      "pareja:1",
+      "pareja:1",
+      "pareja:2",
+      "pareja:2",
+      "individual:-",
+    ]);
+  });
+
+  it("un solo adulto → individual; por_persona → todo null", () => {
+    expect(asignarRolesCobro(px(1), "por_pareja")).toEqual([
+      { rol_cobro: "individual", pareja_grupo: null },
+    ]);
+    expect(asignarRolesCobro(px(2), "por_persona")).toEqual([null, null]);
+    expect(asignarRolesCobro(px(2), undefined)).toEqual([null, null]);
+  });
+
+  it("las categorías no parejables no rompen el emparejamiento", () => {
+    const roles = asignarRolesCobro(
+      [
+        { categoria: "Adulto" as Categoria },
+        { categoria: "Niño" as Categoria },
+        { categoria: "Adulto" as Categoria },
+        { categoria: "Adulto" as Categoria },
+      ],
+      "por_pareja",
+    );
+    expect(roles.map((r) => (r ? `${r.rol_cobro}:${r.pareja_grupo ?? "-"}` : null))).toEqual([
+      "pareja:1",
+      null,
+      "pareja:1",
+      "individual:-",
+    ]);
+  });
+});
+
+describe("precio — desglose nominal por_pareja (espejo)", () => {
+  const tarifasPareja = [
+    { categoria: "Adulto" as Categoria, precio_usd: "350.00", precio_individual_usd: "220.00" },
+  ];
+  const px = (etiqueta: string) => ({
+    categoria: "Adulto" as Categoria,
+    respuestas: {},
+    ref: `ref-${etiqueta}`,
+    etiqueta,
+  });
+
+  it("líneas por pareja con nombres; el suelto va individual", () => {
+    const r = calcularPrecio({
+      unidad_precio: "por_pareja",
+      pasajeros: [px("María"), px("José"), px("Ana"), px("Pedro"), px("Luis")],
+      tarifas: tarifasPareja,
+      camposExtra: [],
+      respuestasGlobales: {},
+    });
+    expect(r.total_usd).toBe("920.00");
+    const [p1, p2, solo] = r.lineas;
+    expect(p1?.detalle).toBe("Pareja 1: María + José x $350.00");
+    expect(p1?.pasajeros?.map((p) => p.etiqueta)).toEqual(["María", "José"]);
+    expect(p2?.detalle).toBe("Pareja 2: Ana + Pedro x $350.00");
+    expect(solo?.detalle).toBe("Luis (individual) x $220.00");
+    expect(solo?.pasajeros?.map((p) => p.etiqueta)).toEqual(["Luis"]);
+  });
+
+  it("sin identidades cae al desglose agregado (compatibilidad)", () => {
+    const r = calcularPrecio({
+      unidad_precio: "por_pareja",
+      pasajeros: [
+        { categoria: "Adulto", respuestas: {} },
+        { categoria: "Adulto", respuestas: {} },
+      ],
+      tarifas: tarifasPareja,
+      camposExtra: [],
+      respuestasGlobales: {},
+    });
+    expect(r.lineas[0]?.detalle).toBe("1 pareja x $350.00");
+    expect(r.lineas[0]?.pasajeros).toBeUndefined();
   });
 });

@@ -45,8 +45,10 @@ const DIAS_SEMANA = [
  * Paso 3 · **Fechas y precio**.
  *
  * Las salidas son **obligatorias**: sin ellas el cliente no puede reservar.
- * El precio es uno solo por persona (el catálogo define una sola cifra: niño
- * y tercera edad pagan lo mismo y el infante de 0 a 4 años va gratis).
+ * El precio es uno solo por unidad de cobro (el catálogo define una sola
+ * cifra: niño y tercera edad pagan lo mismo y el infante de 0 a 4 años va
+ * gratis). Con `por_pareja` la cifra cubre a los dos adultos y el pasajero
+ * sin pareja paga la tarifa individual.
  */
 export function PasoFechas({
   documento,
@@ -59,7 +61,9 @@ export function PasoFechas({
   const [nueva, setNueva] = React.useState("");
 
   const fechas = [...documento.fechas].sort();
+  const unidad = documento.unidad_precio ?? "por_persona";
   const precio = documento.precios.adulto;
+  const individual = documento.precios_individuales?.adulto;
 
   const agregarFecha = () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(nueva)) return;
@@ -76,32 +80,92 @@ export function PasoFechas({
 
   return (
     <div className="space-y-5">
-      <Campo
-        id="precio-persona"
-        etiqueta="Precio por persona (USD)"
-        ayuda="Una sola cifra por tour: los niños (5 a 11) y la tercera edad pagan lo mismo. Los menores de 4 años viajan gratis."
-        requerido
-      >
-        {(props) => (
-          <Input
-            {...props}
-            type="number"
-            min={0}
-            step="0.01"
-            inputMode="decimal"
-            value={precio ?? ""}
-            onChange={(evento) =>
-              cambiar({
-                precios: {
-                  ...documento.precios,
-                  adulto: evento.target.value === "" ? undefined : Number(evento.target.value),
-                },
-              })
-            }
-            placeholder="48"
-          />
-        )}
-      </Campo>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo
+          id="unidad-precio"
+          etiqueta="Unidad de cobro"
+          ayuda="Por persona: cada pasajero paga la cifra. Por pareja: la cifra cubre dos adultos; el que viaja solo paga la tarifa individual."
+        >
+          {(props) => (
+            <Select
+              value={unidad}
+              onValueChange={(valor) =>
+                cambiar({ unidad_precio: valor as DocumentoTour["unidad_precio"] })
+              }
+            >
+              <SelectTrigger {...props} className="min-h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="por_persona">Por persona</SelectItem>
+                <SelectItem value="por_pareja">Por pareja</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+        </Campo>
+
+        <Campo
+          id="precio-persona"
+          etiqueta={
+            unidad === "por_pareja" ? "Precio por pareja (USD)" : "Precio por persona (USD)"
+          }
+          ayuda={
+            unidad === "por_pareja"
+              ? "La cifra cubre a los dos adultos de la pareja. Los niños (5 a 11) y la tercera edad pagan la tarifa individual por persona. Los menores de 4 años viajan gratis."
+              : "Una sola cifra por tour: los niños (5 a 11) y la tercera edad pagan lo mismo. Los menores de 4 años viajan gratis."
+          }
+          requerido
+        >
+          {(props) => (
+            <Input
+              {...props}
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={precio ?? ""}
+              onChange={(evento) =>
+                cambiar({
+                  precios: {
+                    ...documento.precios,
+                    adulto: evento.target.value === "" ? undefined : Number(evento.target.value),
+                  },
+                })
+              }
+              placeholder={unidad === "por_pareja" ? "350" : "48"}
+            />
+          )}
+        </Campo>
+      </div>
+
+      {unidad === "por_pareja" ? (
+        <Campo
+          id="precio-individual"
+          etiqueta="Precio del pasajero individual (USD)"
+          ayuda="Lo que paga un adulto que viaja sin pareja (habitación propia). También es la tarifa por persona de niños y tercera edad."
+          requerido
+        >
+          {(props) => (
+            <Input
+              {...props}
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={individual ?? ""}
+              onChange={(evento) =>
+                cambiar({
+                  precios_individuales: {
+                    ...documento.precios_individuales,
+                    adulto: evento.target.value === "" ? undefined : Number(evento.target.value),
+                  },
+                })
+              }
+              placeholder="220"
+            />
+          )}
+        </Campo>
+      ) : null}
 
       <fieldset className="space-y-3 rounded-xl border border-border p-3">
         <legend className="px-1 text-sm font-semibold text-foreground">Fechas de salida</legend>
