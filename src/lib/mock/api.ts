@@ -2959,15 +2959,15 @@ const admin: ApiSurface["admin"] = {
     return nuevo;
   },
 
-  async duplicarTour(id) {
+  async duplicarTour(id, opciones) {
     const datos = db();
     const original = datos.tours.find((t) => t.id === id);
     if (!original) throw err(404, "NO_ENCONTRADO", "No encontramos ese tour.");
     const nuevo: Tour = {
       ...original,
       id: `tour_${Math.random().toString(36).slice(2, 8)}`,
-      nombre: `${original.nombre} (copia)`,
-      estado: "borrador",
+      nombre: opciones?.nombre?.trim() || `${original.nombre} (copia)`,
+      estado: opciones?.activar ? "activo" : "borrador",
       fecha_creacion: ahoraIso(),
     };
     datos.tours.unshift(nuevo);

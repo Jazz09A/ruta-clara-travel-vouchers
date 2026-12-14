@@ -42,6 +42,7 @@ import type {
   Formulario,
   MetodoPago,
   Notificacion,
+  OpcionesDuplicarTour,
   Pago,
   Pasajero,
   PlantillaMensaje,
@@ -734,8 +735,12 @@ const admin = {
       ? peticion(`/adminfx/tours/${id}`, { metodo: "PUT", admin: true, body })
       : peticion("/adminfx/tours", { metodo: "POST", admin: true, body }),
 
-  duplicarTour: (id: string) =>
-    peticion(`/adminfx/tours/${id}/duplicar`, { metodo: "POST", admin: true }),
+  duplicarTour: (id: string, opciones?: OpcionesDuplicarTour) =>
+    peticion(`/adminfx/tours/${id}/duplicar`, {
+      metodo: "POST",
+      admin: true,
+      body: opciones ?? {},
+    }),
 
   cambiarEstadoTour: (id: string, body: { estado: "activo" | "archivado" }) =>
     peticion(`/adminfx/tours/${id}/estado`, { metodo: "POST", admin: true, body }),
