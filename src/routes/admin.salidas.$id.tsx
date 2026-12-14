@@ -40,6 +40,7 @@ interface SalidaDetalle {
     cupos_vendidos: number;
     cupos_retenidos: number;
     estado: string;
+    unidad_precio?: "por_persona" | "por_pareja";
   };
   tour: { id: string; nombre: string };
   tarifas: Tarifa[];
@@ -221,6 +222,7 @@ function DetalleSalida() {
         {pestaña === "manifiesto" && (
           <Manifiesto
             manifest={manifest}
+            porPareja={fecha.unidad_precio === "por_pareja"}
             exportando={exportar.isPending}
             onExportar={() => exportar.mutate("manifest")}
           />
@@ -314,7 +316,14 @@ function General({
       </div>
 
       <div className="mt-6 border-t border-border pt-6">
-        <h3 className="text-sm font-bold text-foreground">Tarifas por categoría</h3>
+        <h3 className="text-sm font-bold text-foreground">
+          Tarifas por categoría
+          {fecha.unidad_precio === "por_pareja" ? (
+            <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+              por pareja
+            </span>
+          ) : null}
+        </h3>
         <div className="mt-3 space-y-4">
           {tarifas.length === 0 && (
             <p className="text-sm text-muted-foreground">
@@ -330,8 +339,16 @@ function General({
                   · {t.edad_min}–{t.edad_max} años
                 </span>
               </span>
-              <span className="text-sm font-semibold text-foreground">
+              <span className="text-right text-sm font-semibold text-foreground">
                 {formatUsd(t.precio_usd)}
+                {fecha.unidad_precio === "por_pareja" && t.categoria === "Adulto" ? (
+                  <span className="text-xs font-normal text-muted-foreground"> /pareja</span>
+                ) : null}
+                {t.precio_individual_usd ? (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {formatUsd(t.precio_individual_usd)} individual
+                  </span>
+                ) : null}
               </span>
             </div>
           ))}
@@ -395,12 +412,32 @@ function General({
   );
 }
 
+/** "Pareja 1: María + José · Luis (individual)" a partir del rol de cobro. */
+function textoParejas(reserva: Reserva): string {
+  const parejas = new Map<number, string[]>();
+  const individuales: string[] = [];
+  for (const p of reserva.pasajeros ?? []) {
+    if (p.rol_cobro === "pareja" && p.pareja_grupo) {
+      parejas.set(p.pareja_grupo, [...(parejas.get(p.pareja_grupo) ?? []), p.nombre]);
+    } else if (p.rol_cobro === "individual") {
+      individuales.push(p.nombre);
+    }
+  }
+  const partes = [...parejas.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([n, miembros]) => `Pareja ${n}: ${miembros.join(" + ")}`);
+  for (const nombre of individuales) partes.push(`${nombre} (individual)`);
+  return partes.join(" · ");
+}
+
 function Manifiesto({
   manifest,
+  porPareja,
   exportando,
   onExportar,
 }: {
   manifest: Reserva[];
+  porPareja: boolean;
   exportando: boolean;
   onExportar: () => void;
 }) {
@@ -436,6 +473,9 @@ function Manifiesto({
               <p className="text-xs text-muted-foreground">
                 {reserva.ref_corta} · {reserva.pasajeros?.length ?? 0} pasajeros
               </p>
+              {porPareja && textoParejas(reserva) ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">{textoParejas(reserva)}</p>
+              ) : null}
             </div>
             <BadgeEstado estado={reserva.estado} />
           </Link>

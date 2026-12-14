@@ -297,6 +297,26 @@ export function Confirmacion({
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="text-base font-bold text-foreground">Total a pagar</h2>
 
+        {resumen?.unidad_precio === "por_pareja" ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Este tour se cobra por pareja: los adultos pagan de a dos y quien viaja solo paga la
+            tarifa individual.
+          </p>
+        ) : null}
+
+        {resumen?.lineas?.length ? (
+          <ul className="mt-3 flex flex-col gap-1.5">
+            {resumen.lineas.map((linea, indice) => (
+              <li key={indice} className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted-foreground">{linea.detalle ?? linea.concepto}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                  {formatUsd(linea.total_usd)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
         {cargando && !resumen ? (
           <p className="mt-3 text-sm text-muted-foreground">Calculando el total…</p>
         ) : null}

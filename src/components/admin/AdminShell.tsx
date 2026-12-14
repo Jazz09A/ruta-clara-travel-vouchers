@@ -1,20 +1,15 @@
 import { useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
-import { ProveedorSesion, useNavegarAdmin, useSesion } from "@/components/admin/auth/sesion";
-import { PantallaCarga } from "@/components/core/PantallaCarga";
-import { BarraInferior } from "@/components/admin/layout/BarraInferior";
-import { CabeceraAdmin } from "@/components/admin/layout/CabeceraAdmin";
-import { NavegacionLateral } from "@/components/admin/layout/NavegacionLateral";
-import { cn } from "@/lib/utils";
+import { ENCABEZADO_VACIO, useRegistrarEncabezado } from "@/components/admin/encabezado-pagina";
 
 /**
  * Shell del panel administrativo (Spec §9.1).
  *
- * - Móvil (< 1024 px): barra inferior con 4 accesos + menú «Más» en hoja
- *   inferior. Contenido en una columna.
- * - Escritorio (≥ 1024 px): barra lateral fija y colapsable con el menú
- *   construido desde los permisos del rol.
+ * Desde la Fase 2 de rendimiento el chrome (sesión, sidebar, cabecera, barra
+ * inferior) vive en el layout persistente `/admin` (`AdminChrome`); este
+ * componente conserva su API pública pero solo registra el encabezado de la
+ * pantalla en el contexto compartido y renderiza el contenido.
  *
  * API pública:
  * ```tsx
@@ -36,73 +31,14 @@ export interface AdminShellProps {
 }
 
 export function AdminShell({ titulo, acciones, children, breadcrumb }: AdminShellProps) {
-  return (
-    <ProveedorSesion>
-      <ContenidoAdminShell titulo={titulo} acciones={acciones} breadcrumb={breadcrumb}>
-        {children}
-      </ContenidoAdminShell>
-    </ProveedorSesion>
-  );
-}
+  const registrar = useRegistrarEncabezado();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-function ContenidoAdminShell({ titulo, acciones, breadcrumb, children }: AdminShellProps) {
-  const { cargando, autenticado, usuario, setRutaPendiente } = useSesion();
-  const navegar = useNavegarAdmin();
-  const ubicacion = useRouterState({ select: (s) => s.location });
-  const [colapsada, setColapsada] = useState(false);
-  const tituloRef = useRef<HTMLHeadingElement>(null);
-
-  const rutaActual = `${ubicacion.pathname}${ubicacion.searchStr}`;
-
-  // Sin sesión válida: se guarda la ruta y se vuelve al login (UX-67).
+  // Sin deps a propósito: `acciones` es un ReactNode inestable por naturaleza.
   useEffect(() => {
-    if (cargando || autenticado) return;
-    setRutaPendiente(rutaActual);
-    navegar("/admin/login", { reemplazar: true });
-  }, [cargando, autenticado, rutaActual, setRutaPendiente, navegar]);
+    registrar({ titulo, acciones, breadcrumb, clave: pathname });
+    return () => registrar(ENCABEZADO_VACIO);
+  });
 
-  // Contraseña temporal sin cambiar: el panel queda bloqueado hasta definir una.
-  useEffect(() => {
-    if (cargando || !autenticado || !usuario?.debe_cambiar_password) return;
-    if (rutaActual === "/admin/cambiar-password") return;
-    navegar("/admin/cambiar-password", { reemplazar: true });
-  }, [cargando, autenticado, usuario?.debe_cambiar_password, rutaActual, navegar]);
-
-  // El foco va al título al entrar en la pantalla (Spec §3.9).
-  useEffect(() => {
-    tituloRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  if (cargando) return <PantallaCarga />;
-  if (!autenticado) return <PantallaCarga />;
-
-  return (
-    <div className="min-h-dvh overflow-x-clip bg-background">
-      <NavegacionLateral
-        colapsada={colapsada}
-        onColapsadaCambia={setColapsada}
-        rutaActual={rutaActual}
-      />
-
-      <div
-        className={cn("transition-[padding] duration-200", colapsada ? "lg:pl-[76px]" : "lg:pl-64")}
-      >
-        <CabeceraAdmin
-          titulo={titulo}
-          acciones={acciones}
-          breadcrumb={breadcrumb}
-          tituloRef={tituloRef}
-        />
-
-        <main
-          id="contenido-principal"
-          className="min-w-0 px-3 pb-32 pt-3 sm:px-4 lg:px-8 lg:pb-12 lg:pt-6"
-        >
-          {children}
-        </main>
-      </div>
-
-      <BarraInferior rutaActual={rutaActual} />
-    </div>
-  );
+  return <>{children}</>;
 }

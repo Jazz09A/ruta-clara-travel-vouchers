@@ -26,7 +26,7 @@ const PASOS = [
   },
   {
     titulo: "Fechas y precio",
-    ayuda: "Salidas del tour (obligatorias) y precio por persona.",
+    ayuda: "Salidas del tour (obligatorias), unidad de cobro y precio.",
   },
 ];
 
@@ -47,7 +47,9 @@ function documentoVacio(): DocumentoTour {
     puntos: [],
     // Una sola cifra por tour: el backend deriva niño y tercera edad, y el
     // infante (0-4 años) siempre va en 0.
+    unidad_precio: "por_persona",
     precios: { adulto: undefined },
+    precios_individuales: {},
     fechas: [],
     incluye: [],
     no_incluye: [],
@@ -122,10 +124,15 @@ export function AsistenteTour({ onCreado }: AsistenteTourProps) {
   /** Nombre, precio y **salidas** son obligatorios. */
   const haySalidas =
     documento.fechas.length > 0 || Boolean(recurrencia?.desde && recurrencia?.hasta);
+  const faltaIndividual =
+    documento.unidad_precio === "por_pareja" &&
+    (documento.precios_individuales?.adulto === undefined ||
+      documento.precios_individuales?.adulto === null);
   const listoParaGuardar =
     documento.nombre.trim() !== "" &&
     documento.precios.adulto !== undefined &&
     documento.precios.adulto !== null &&
+    !faltaIndividual &&
     haySalidas;
 
   const irA = (destino: number) => {
@@ -260,7 +267,9 @@ export function AsistenteTour({ onCreado }: AsistenteTourProps) {
 
         {paso === PASOS.length - 1 && !listoParaGuardar ? (
           <p className="text-xs font-medium text-destructive">
-            Para crear el tour hacen falta: el nombre, el precio por persona y al menos una salida
+            Para crear el tour hacen falta: el nombre, el precio
+            {documento.unidad_precio === "por_pareja" ? " por pareja" : " por persona"}
+            {faltaIndividual ? ", el precio del pasajero individual" : ""} y al menos una salida
             (son las que el cliente puede reservar).
           </p>
         ) : null}

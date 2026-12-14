@@ -149,6 +149,16 @@ export function TarjetaPasajero({
               Titular
             </span>
           ) : null}
+          {pasajero.rol_cobro === "pareja" ? (
+            <span className="rounded-full border border-primary/30 bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
+              {`Pareja ${pasajero.pareja_grupo ?? ""}`.trim()}
+            </span>
+          ) : null}
+          {pasajero.rol_cobro === "individual" ? (
+            <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+              Individual
+            </span>
+          ) : null}
           {!pasajero.documento_imagen_id ? (
             <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
               Sin foto del documento

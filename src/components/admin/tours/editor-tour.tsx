@@ -213,29 +213,55 @@ export function EditorTour({
           </Campo>
         </div>
 
-        <Campo
-          id="tour-reserva"
-          etiqueta="Reserva por persona (USD)"
-          ayuda="Monto de la reserva que fija el catálogo (20, 50, 75, 100). Es informativo."
-        >
-          {(props) => (
-            <Input
-              {...props}
-              type="number"
-              min={0}
-              step="0.01"
-              inputMode="decimal"
-              value={tour.reserva_usd ?? ""}
-              readOnly={deshabilitado}
-              onChange={(evento) =>
-                onChange({
-                  ...tour,
-                  reserva_usd: evento.target.value === "" ? null : Number(evento.target.value),
-                })
-              }
-            />
-          )}
-        </Campo>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo
+            id="tour-reserva"
+            etiqueta="Reserva por persona (USD)"
+            ayuda="Monto de la reserva que fija el catálogo (20, 50, 75, 100). Es informativo."
+          >
+            {(props) => (
+              <Input
+                {...props}
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                value={tour.reserva_usd ?? ""}
+                readOnly={deshabilitado}
+                onChange={(evento) =>
+                  onChange({
+                    ...tour,
+                    reserva_usd: evento.target.value === "" ? null : Number(evento.target.value),
+                  })
+                }
+              />
+            )}
+          </Campo>
+
+          <Campo
+            id="tour-unidad"
+            etiqueta="Unidad de cobro"
+            ayuda="Por pareja: la tarifa adulto cubre a dos y el que viaja solo paga la tarifa individual. Las salidas nuevas la heredan."
+          >
+            {(props) => (
+              <Select
+                value={tour.unidad_precio ?? "por_persona"}
+                disabled={deshabilitado}
+                onValueChange={(valor) =>
+                  onChange({ ...tour, unidad_precio: valor as Tour["unidad_precio"] })
+                }
+              >
+                <SelectTrigger {...props} className="min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="por_persona">Por persona</SelectItem>
+                  <SelectItem value="por_pareja">Por pareja</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          </Campo>
+        </div>
       </fieldset>
 
       <Campo id="tour-descripcion" etiqueta="Descripción">
