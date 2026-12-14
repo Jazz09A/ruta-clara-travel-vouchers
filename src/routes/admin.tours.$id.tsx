@@ -506,6 +506,7 @@ function FichaTour() {
           if (!abierto) setFechaEdicion(null);
         }}
         fecha={fechaEdicion}
+        unidadTour={tour?.unidad_precio}
         guardando={guardarFecha.isPending}
         error={errorFecha === "" ? undefined : errorFecha}
         onGuardar={(datos) =>
