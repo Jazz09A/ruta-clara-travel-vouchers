@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowUpRight, CircleCheck } from "lucide-react";
 
-import { formatBs, formatUsd, multiplyDecimal, subtractDecimals } from "@/lib/format";
+import { formatBs, formatTasa, formatUsd, multiplyDecimal, subtractDecimals } from "@/lib/format";
 import type { Moneda } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 
@@ -148,7 +148,7 @@ export function DiferenciaMonto({
           </dd>
           {moneda !== "USD" ? (
             <dd className="text-xs text-muted-foreground">
-              {`${formatUsd(esperadoUsd)} a tasa congelada${tasa ? ` de ${tasa}` : ""}`}
+              {`${formatUsd(esperadoUsd)} a tasa congelada${tasa ? ` de ${formatTasa(tasa)}` : ""}`}
             </dd>
           ) : null}
         </div>
