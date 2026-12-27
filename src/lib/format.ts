@@ -52,6 +52,12 @@ export function formatBs(value: string | number | null | undefined): string {
   return `Bs. ${n.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** `1.000,00` — tasa USD/Bs con separadores es-VE, sin prefijo de moneda. */
+export function formatTasa(value: string | number | null | undefined): string {
+  const n = Number.parseFloat(toDecimalString(value));
+  return n.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 /** USD primero cuando se muestran ambos (Spec 3.10). */
 export function formatDual(usd: string, bs: string | null | undefined): string {
   if (!bs) return formatUsd(usd);
