@@ -3,7 +3,7 @@ import { CircleAlert, Pencil, TriangleAlert, Users } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import type { CampoDef, CodigoError, Respuesta, ResumenReserva } from "@/lib/domain/types";
-import { formatBs, formatDate, formatUsd, plural } from "@/lib/format";
+import { formatBs, formatDate, formatTasa, formatUsd, plural } from "@/lib/format";
 
 import { EstadoBloqueante, DialogoConfirmacion, BotonWhatsApp } from "../ui";
 import type { ContextoReserva } from "../use-reserva";
@@ -329,7 +329,7 @@ export function Confirmacion({
             </span>
             {totalBs ? (
               <span className="block text-xs text-muted-foreground">
-                {`${formatBs(totalBs)}${tasa ? ` · tasa ${tasa}` : ""}`}
+                {`${formatBs(totalBs)}${tasa ? ` · tasa ${formatTasa(tasa)}` : ""}`}
               </span>
             ) : null}
           </span>

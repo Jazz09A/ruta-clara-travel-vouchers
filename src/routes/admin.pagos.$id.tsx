@@ -17,7 +17,13 @@ import { Banner } from "@/components/core/Banner";
 import { ErrorState } from "@/components/core/ErrorState";
 import { Button } from "@/components/ui/button";
 import { api, apiAbsUrl } from "@/lib/api";
-import { ETIQUETA_METODO_PAGO, formatDate, formatUsd, maskDocumento } from "@/lib/format";
+import {
+  ETIQUETA_METODO_PAGO,
+  formatDate,
+  formatTasa,
+  formatUsd,
+  maskDocumento,
+} from "@/lib/format";
 import type { Pago, Reserva } from "@/lib/domain/types";
 import { mensajeDeError, nuevoIdempotencyKey } from "@/components/admin/ui/utilidades";
 
@@ -241,7 +247,7 @@ function DetallePago() {
                   <dt className="text-xs text-muted-foreground">Moneda y tasa</dt>
                   <dd className="text-sm font-medium text-foreground">
                     {datosPago.moneda}
-                    {datosPago.tasa ? ` · tasa congelada ${datosPago.tasa}` : ""}
+                    {datosPago.tasa ? ` · tasa congelada ${formatTasa(datosPago.tasa)}` : ""}
                   </dd>
                 </div>
                 <div className="flex flex-col gap-0.5">
