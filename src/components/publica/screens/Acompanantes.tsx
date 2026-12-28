@@ -184,6 +184,31 @@ export function Acompanantes({
     });
   }, [pasajeros, reserva.pasajeros]);
 
+  // Errores 422 del servidor (`campo@ref`): se pintan junto al campo del
+  // pasajero correspondiente y se expande el primero con error.
+  useEffect(() => {
+    if (!erroresServidor) return;
+    const mapeados: Record<string, ErroresPasajero> = {};
+    let primero: string | undefined;
+    for (const [clave, mensaje] of Object.entries(erroresServidor)) {
+      const [campo, ref] = clave.split("@");
+      if (
+        !ref ||
+        (campo !== "nombre" &&
+          campo !== "documento" &&
+          campo !== "fecha_nacimiento" &&
+          campo !== "documento_imagen")
+      ) {
+        continue;
+      }
+      mapeados[ref] = { ...mapeados[ref], [campo]: mensaje };
+      primero ??= ref;
+    }
+    if (Object.keys(mapeados).length === 0) return;
+    setErrores((previos) => ({ ...previos, ...mapeados }));
+    if (primero) setExpandido(primero);
+  }, [erroresServidor]);
+
   // Se abre el primer pasajero incompleto (Spec §5, P-03).
   useEffect(() => {
     if (inicializadoRef.current) return;
