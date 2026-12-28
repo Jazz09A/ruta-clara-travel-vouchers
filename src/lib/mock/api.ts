@@ -883,6 +883,50 @@ function fechaSalidaDe(r: Reserva): string {
   return db().fechas.find((f) => f.id === r.fecha_tour_id)?.fecha_salida ?? ahoraIso().slice(0, 10);
 }
 
+/**
+ * Datos mínimos de cada pasajero para avanzar (espejo del backend
+ * `validarPasajerosCompletos`): corre en todas las compuertas, no sólo al
+ * completar el paso de acompañantes.
+ */
+function pasajerosIncompletos(r: Reserva): DetalleError[] {
+  const detalles: DetalleError[] = [];
+  const politica = db().config.documento_menores ?? "opcional";
+  for (const p of r.pasajeros) {
+    if (!p.nombre) {
+      detalles.push({
+        campo: "nombre",
+        pasajero_ref: p.ref_cliente,
+        mensaje: "Escribe el nombre del pasajero.",
+      });
+    }
+    // Política: cada pasajero viaja con su documento fotografiado.
+    if (!p.documento_imagen_id) {
+      detalles.push({
+        campo: "documento_imagen",
+        pasajero_ref: p.ref_cliente,
+        mensaje: "Sube la foto del documento de identidad.",
+      });
+    }
+    const esMenor = (edadEn(p.fecha_nacimiento, fechaSalidaDe(r)) ?? 99) < 18;
+    if (!p.fecha_nacimiento) {
+      detalles.push({
+        campo: "fecha_nacimiento",
+        pasajero_ref: p.ref_cliente,
+        mensaje: "Escribe la fecha de nacimiento.",
+      });
+    } else if (!esMenor || politica === "obligatorio") {
+      if (!p.documento) {
+        detalles.push({
+          campo: "documento",
+          pasajero_ref: p.ref_cliente,
+          mensaje: "Escribe el número de documento.",
+        });
+      }
+    }
+  }
+  return detalles;
+}
+
 // ---------------------------------------------------------------------------
 // API pública
 // ---------------------------------------------------------------------------
@@ -1423,40 +1467,13 @@ const publica: ApiSurface["publica"] = {
     }
 
     if (paso === "acompanantes") {
-      for (const p of r.pasajeros) {
-        if (!p.nombre) {
-          detalles.push({
-            campo: "nombre",
-            pasajero_ref: p.ref_cliente,
-            mensaje: "Escribe el nombre del pasajero.",
-          });
-        }
-        // Política: cada pasajero viaja con su documento fotografiado.
-        if (!p.documento_imagen_id) {
-          detalles.push({
-            campo: "documento_imagen",
-            pasajero_ref: p.ref_cliente,
-            mensaje: "Sube la foto del documento de identidad.",
-          });
-        }
-        const esMenor = (edadEn(p.fecha_nacimiento, fechaSalidaDe(r)) ?? 99) < 18;
-        const politica = db().config.documento_menores ?? "opcional";
-        if (!p.fecha_nacimiento) {
-          detalles.push({
-            campo: "fecha_nacimiento",
-            pasajero_ref: p.ref_cliente,
-            mensaje: "Escribe la fecha de nacimiento.",
-          });
-        } else if (!esMenor || politica === "obligatorio") {
-          if (!p.documento) {
-            detalles.push({
-              campo: "documento",
-              pasajero_ref: p.ref_cliente,
-              mensaje: "Escribe el número de documento.",
-            });
-          }
-        }
-      }
+      detalles.push(...pasajerosIncompletos(r));
+    }
+
+    if (paso === "preguntas" || paso === "resumen") {
+      // Un pasajero agregado después de completar "Tu grupo" también debe
+      // tener sus datos: el paso completado no vuelve a validarlo.
+      detalles.push(...pasajerosIncompletos(r));
     }
 
     if (paso === "preguntas") {
@@ -1538,6 +1555,12 @@ const publica: ApiSurface["publica"] = {
       validarReservaAbierta(r);
       validarHold(r);
       validarVersion(r, body.version);
+      const incompletosResumen = pasajerosIncompletos(r);
+      if (incompletosResumen.length > 0) {
+        throw err(422, "VALIDACION", "Revisa los datos marcados antes de continuar.", {
+          detalles: incompletosResumen,
+        });
+      }
       if (!body.acepta_politica) {
         throw err(422, "VALIDACION", "Necesitamos que aceptes la política de cancelación.", {
           detalles: [{ campo: "acepta_politica", mensaje: "Marca la casilla para continuar." }],
@@ -1604,6 +1627,12 @@ const publica: ApiSurface["publica"] = {
       if (!r) throw err(404, "ENLACE_INVALIDO", "Este enlace no es válido.");
       validarReservaAbierta(r);
       validarHold(r);
+      const incompletosFirma = pasajerosIncompletos(r);
+      if (incompletosFirma.length > 0) {
+        throw err(422, "VALIDACION", "Revisa los datos marcados antes de continuar.", {
+          detalles: incompletosFirma,
+        });
+      }
       if (!body.scroll_completo) {
         throw err(
           422,

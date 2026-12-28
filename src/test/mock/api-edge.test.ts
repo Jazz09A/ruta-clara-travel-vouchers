@@ -331,14 +331,16 @@ describe("edge cases — firma", () => {
   });
 
   it("firmar una reserva que nunca llegó al resumen la confirma igual (documentado)", async () => {
-    // La reserva está en `en_registro` con datos a medias: firmar no exige
-    // haber pasado por resumen/confirmarResumen.
+    // La reserva está en `en_registro`: firmar no exige haber pasado por
+    // resumen/confirmarResumen, aunque sí exige pasajeros completos.
     const creado = await api.admin.crearReserva({
       fecha_tour_id: FECHA_CON_CUPO,
       pago: { metodo_clave: "transferencia", monto: "90.00" },
     });
     const token = tokenDeEnlace(creado.enlace);
     await api.publica.iniciar(token, { acepta_aviso_privacidad: true }, idem());
+    const actual = await api.publica.reserva(token);
+    await api.publica.guardarTitular(token, DATOS_TITULAR, actual.reserva.version);
     const terminos = await api.publica.terminos(token);
 
     const firma = await api.publica.firmar(
@@ -349,9 +351,28 @@ describe("edge cases — firma", () => {
     expect(firma.ok).toBe(true);
     const reserva = (await api.publica.reserva(token)).reserva;
     expect(reserva.estado).toBe("confirmada");
-    // Sin pasajeros reales el cupo vendido es 0, pero la reserva quedó
-    // confirmada sin resumen ni titular completo.
+    // Sin resumen ni términos previos la reserva igual quedó confirmada.
     expect(reserva.paso_actual).toBe("confirmada");
+  });
+
+  it("firmar con un pasajero borrador sin datos rechaza con 422 VALIDACION", async () => {
+    // Regla de negocio: un pasajero agregado tras «Tu grupo» queda como
+    // borrador autoguardado y no puede colarse a la confirmación.
+    const creado = await api.admin.crearReserva({
+      fecha_tour_id: FECHA_CON_CUPO,
+      pago: { metodo_clave: "transferencia", monto: "90.00" },
+    });
+    const token = tokenDeEnlace(creado.enlace);
+    await api.publica.iniciar(token, { acepta_aviso_privacidad: true }, idem());
+    const terminos = await api.publica.terminos(token);
+
+    await expect(
+      api.publica.firmar(
+        token,
+        { ...FIRMA_VALIDA, version_terminos_id: terminos.id },
+        idem(),
+      ),
+    ).rejects.toMatchObject({ status: 422, codigo: "VALIDACION" });
   });
 });
 
