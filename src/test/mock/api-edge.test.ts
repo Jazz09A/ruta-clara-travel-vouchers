@@ -367,11 +367,7 @@ describe("edge cases — firma", () => {
     const terminos = await api.publica.terminos(token);
 
     await expect(
-      api.publica.firmar(
-        token,
-        { ...FIRMA_VALIDA, version_terminos_id: terminos.id },
-        idem(),
-      ),
+      api.publica.firmar(token, { ...FIRMA_VALIDA, version_terminos_id: terminos.id }, idem()),
     ).rejects.toMatchObject({ status: 422, codigo: "VALIDACION" });
   });
 });
