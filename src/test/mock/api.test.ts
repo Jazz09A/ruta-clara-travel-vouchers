@@ -246,7 +246,9 @@ describe("API simulada — ciclo de vida de una reserva", () => {
     });
     const token = tokenDeEnlace(creado.enlace);
     await api.publica.iniciar(token, { acepta_aviso_privacidad: true }, idem());
-    const actual = await api.publica.reserva(token);
+    let actual = await api.publica.reserva(token);
+    await api.publica.guardarTitular(token, DATOS_TITULAR, actual.reserva.version);
+    actual = await api.publica.reserva(token);
 
     const error = await api.publica
       .confirmarResumen(
@@ -267,6 +269,8 @@ describe("API simulada — ciclo de vida de una reserva", () => {
     });
     const token = tokenDeEnlace(creado.enlace);
     await api.publica.iniciar(token, { acepta_aviso_privacidad: true }, idem());
+    const actual = await api.publica.reserva(token);
+    await api.publica.guardarTitular(token, DATOS_TITULAR, actual.reserva.version);
 
     await expect(
       api.publica.firmar(

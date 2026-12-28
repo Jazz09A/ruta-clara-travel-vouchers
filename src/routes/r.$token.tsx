@@ -300,6 +300,13 @@ function ArranquePublico({ token }: { token: string }) {
   const irAPaso = (id: string) => {
     const destino = PANTALLA_POR_PASO[id as PasoActual];
     if (!destino) return;
+    // Navegar hacia adelante equivale a «Continuar»: el paso visible se
+    // re-valida (p. ej. un pasajero agregado después de completar «Tu
+    // grupo» no puede colarse a preguntas/resumen por el stepper).
+    if (ORDEN_ETAPAS.indexOf(id) > ORDEN_ETAPAS.indexOf(pantalla) && continuarRef.current) {
+      continuarRef.current();
+      return;
+    }
     setErrorPaso(null);
     setErroresPaso({});
     setDetallesPaso([]);
